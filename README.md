@@ -22,10 +22,12 @@ corepack enable pnpm
 1. **Clonar el repositorio e instalar dependencias:**
 
 ```bash
-git clone git@github.com:headfran/proyecto-perfumeria.git
+git clone git@github.com:Headfran/proyecto-perfumeria.git
 cd proyecto-perfumeria
 pnpm install
 ```
+
+*(Si aún no tienes configurada una llave SSH en tu PC con GitHub, puedes clonarlo temporalmente por HTTPS con `git clone [https://github.com/Headfran/proyecto-perfumeria.git](https://github.com/Headfran/proyecto-perfumeria.git)`).*
 
 1. **Configurar variables de entorno (si aplica):**
    Crea un archivo `.env.local` en la raíz del proyecto con las claves necesarias. Este archivo está ignorado por Git.
@@ -126,6 +128,52 @@ Para procesar formularios o ejecutar lógica segura en el servidor sin crear end
 1. Crea un archivo en `src/actions/` (ej. `src/actions/pedido.actions.ts`) con `"use server";` al inicio.
 2. Exporta funciones `async` tipadas con TypeScript y valídalas con los esquemas de `src/schemas/`.
 3. Invócalas desde un formulario o componente `"use client"`.
+
+---
+
+## Flujo de trabajo con Git
+
+Para evitar conflictos al trabajar en equipo, sigue siempre este orden:
+
+### Antes de empezar a programar (traer últimos cambios)
+
+```bash
+git checkout main
+git pull origin main
+```
+
+### Crear una rama para tu tarea o vista
+
+No trabajes directamente sobre `main`. Crea una rama descriptiva:
+
+```bash
+git checkout -b feat/nombre-de-la-tarea
+# Ejemplo: git checkout -b feat/catalogo-perfumes
+```
+
+### Guardar y subir tus avances
+
+1. Revisa qué archivos modificaste:
+
+   ```bash
+   git status
+   ```
+
+2. Agrega los cambios y crea un commit claro:
+
+   ```bash
+   git add .
+   git commit -m "feat: agrega vista inicial del catálogo"
+   ```
+
+   *(Prefijos recomendados: `feat:` nueva funcionalidad, `fix:` corrección de error, `style:` cambios visuales/Sass, `refactor:` mejora interna de código).*
+3. Sube tu rama a GitHub:
+
+   ```bash
+   git push -u origin feat/nombre-de-la-tarea
+   ```
+
+4. Entra al repositorio en GitHub y abre un **Pull Request** hacia `main` para revisar e integrar los cambios.
 
 ---
 
