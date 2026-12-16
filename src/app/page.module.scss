@@ -1,0 +1,138 @@
+.page {
+  --background: #fafafa;
+  --foreground: #ffffff;
+  --text-primary: #000000;
+  --text-secondary: #666666;
+  --button-primary-hover: #383838;
+  --button-secondary-hover: #f2f2f2;
+  --button-secondary-border: #ebebeb;
+
+  @include flex-center(column);
+  flex: 1;
+  font-family: $font-sans;
+  background-color: var(--background);
+
+  @media (prefers-color-scheme: dark) {
+    --background: #000000;
+    --foreground: #000000;
+    --text-primary: #ededed;
+    --text-secondary: #999999;
+    --button-primary-hover: #cccccc;
+    --button-secondary-hover: #1a1a1a;
+    --button-secondary-border: #1a1a1a;
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  max-width: 800px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  background-color: var(--foreground);
+  padding: 120px 60px;
+
+  @include mobile {
+    padding: 48px 24px;
+  }
+}
+
+.logo {
+  @media (prefers-color-scheme: dark) {
+    filter: invert(1);
+  }
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 24px;
+
+  @include mobile {
+    gap: 16px;
+  }
+
+  h1 {
+    max-width: 320px;
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 48px;
+    letter-spacing: -2.4px;
+    text-wrap: balance;
+    color: var(--text-primary);
+
+    @include mobile {
+      font-size: 32px;
+      line-height: 40px;
+      letter-spacing: -1.92px;
+    }
+  }
+
+  p {
+    max-width: 440px;
+    font-size: 18px;
+    line-height: 32px;
+    text-wrap: balance;
+    color: var(--text-secondary);
+  }
+
+  a {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+}
+
+.ctas {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  max-width: 440px;
+  gap: 16px;
+  font-size: 14px;
+
+  a {
+    @include flex-center(row, 8px);
+    height: 40px;
+    padding: 0 16px;
+    border-radius: $radius-pill;
+    border: 1px solid transparent;
+    transition: background-color 0.2s, border-color 0.2s;
+    cursor: pointer;
+    width: fit-content;
+    font-weight: 500;
+
+    &.primary {
+      background: var(--text-primary);
+      color: var(--background);
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: var(--button-primary-hover);
+        }
+      }
+    }
+
+    &.secondary {
+      border-color: var(--button-secondary-border);
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: var(--button-secondary-hover);
+          border-color: transparent;
+        }
+      }
+    }
+  }
+}
+
+.code {
+  font-family: $font-mono;
+  font-size: 0.9em;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  padding: 0.1em 0.4em;
+  border-radius: $radius-sm;
+}

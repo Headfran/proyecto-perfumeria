@@ -1,0 +1,13 @@
+// Breakpoints
+$bp-mobile: 600px;
+$bp-tablet: 768px;
+$bp-desktop: 1024px;
+
+// Tipografía (conectada a next/font en layout.tsx)
+$font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+$font-mono: var(--font-geist-mono), monospace;
+
+// Radios y espaciados base
+$radius-sm: 6px;
+$radius-md: 12px;
+$radius-pill: 128px;
