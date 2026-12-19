@@ -29,7 +29,7 @@ export function SiteHeader() {
         <div className={headerStyles.logoArea}>
           <Link
             href="/"
-            aria-label="AURUM, ir al inicio"
+            aria-label="PARFUMS, ir al inicio"
             onClick={() => {
               setSearchQuery("");
               closeCart();

@@ -146,8 +146,10 @@ export function CatalogFilters({
 
         <div className={filterStyles.meta}>
           <p className={filterStyles.resultCount} aria-live="polite">
-            Mostrando {resultCount} de {totalCount}{" "}
-            {totalCount === 1 ? "perfume" : "perfumes"}
+            Mostrando{" "}
+            <span className={filterStyles.countNumber}>{resultCount}</span> de{" "}
+            <span className={filterStyles.countTotal}>{totalCount}</span>{" "}
+            {totalCount === 1 ? "fragancia" : "fragancias"}
           </p>
           {hasActiveFilters ? (
             <button

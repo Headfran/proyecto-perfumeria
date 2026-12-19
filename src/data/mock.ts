@@ -1,156 +1,161 @@
 import type { Banner, Product, StoreSettings } from "@/types";
 
 /**
- * Datos de demostración.
- *
- * Las marcas y fotografías de producto son propiedad de sus respectivos
- * titulares y se incluyen únicamente como referencia visual del prototipo.
- * Sustitúyelas por material propio con derechos de uso antes de publicar.
+ * Datos de demostración PARFUMS.
+ * Mismos perfumes del diseño HTML, adaptados al tipo Product del proyecto.
  */
 export const MOCK_PRODUCTS: Product[] = [
   {
-    id: "p-chanel-no5",
-    name: "N°5 Eau de Parfum",
-    brand: "Chanel",
-    category: "Dama",
-    family: "Floral aldehídica",
+    id: "p-oud-noir-majeste",
+    name: "Oud Noir Majesté",
+    brand: "Privé Collection",
+    category: "Árabes",
+    family: "Oud Imperial",
     notes: {
-      top: ["Aldehídos", "Neroli", "Ylang-ylang", "Bergamota"],
-      heart: ["Iris", "Jazmín", "Rosa"],
-      base: ["Sándalo", "Vetiver", "Almizcle", "Vainilla"],
+      top: ["Azafrán de Irán", "Pimienta Rosa", "Bergamota Negra"],
+      heart: ["Oud de Assam", "Rosa de Damasco", "Incienso de Omán"],
+      base: ["Ámbar Gris", "Cuero Toscano", "Madera de Sándalo"],
     },
     description:
-      "El bouquet floral que redefinió la feminidad moderna. Un clásico luminoso y envolvente, con una estela inconfundible que permanece en la memoria.",
+      "Una composición nocturna e hipnótica que rinde homenaje al oro negro de Oriente. El oud ahumado de Assam se funde con rosa damascena oscura y un velo de incienso sagrado.",
     sizeMl: 100,
-    price: 195,
-    stock: 12,
-    image: "/images/products/chanel-no5.jpg",
+    price: 285,
+    stock: 8,
+    image:
+      "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=80",
   },
   {
-    id: "p-ysl-black-opium",
-    name: "Black Opium",
-    brand: "Yves Saint Laurent",
-    category: "Dama",
-    family: "Gourmand oriental",
+    id: "p-ambre-celeste",
+    name: "Ambre Céleste",
+    brand: "Atelier Doré",
+    category: "Árabes",
+    family: "Ámbar Especiado",
     notes: {
-      top: ["Pera", "Pimienta rosa", "Flor de azahar"],
-      heart: ["Café", "Jazmín"],
-      base: ["Vainilla", "Pachulí", "Cedro", "Almizcle"],
+      top: ["Cardamomo Verde", "Canela de Ceilán", "Nuez Moscada"],
+      heart: ["Resina de Ládano", "Mirra", "Vainilla de Madagascar"],
+      base: ["Ámbar Dorado", "Benjuí de Siam", "Haba Tonka"],
     },
     description:
-      "Una estela adictiva donde el café se funde con la vainilla y la flor blanca. Audaz, cálido y profundamente nocturno.",
-    sizeMl: 90,
-    price: 175,
-    stock: 9,
-    image: "/images/products/ysl-black-opium.jpg",
-  },
-  {
-    id: "p-bleu-de-chanel",
-    name: "Bleu de Chanel",
-    brand: "Chanel",
-    category: "Caballero",
-    family: "Amaderada aromática",
-    notes: {
-      top: ["Pomelo", "Limón", "Menta", "Pimienta rosa"],
-      heart: ["Jengibre", "Nuez moscada", "Jazmín"],
-      base: ["Incienso", "Ámbar", "Cedro", "Sándalo"],
-    },
-    description:
-      "Elegancia sin esfuerzo. Un fresco amaderado de contrastes cítricos y un fondo de incienso que se vuelve indispensable.",
-    sizeMl: 100,
-    price: 185,
-    stock: 11,
-    image: "/images/products/bleu-de-chanel.jpg",
-  },
-  {
-    id: "p-versace-eros",
-    name: "Eros",
-    brand: "Versace",
-    category: "Caballero",
-    family: "Aromática fougère",
-    notes: {
-      top: ["Menta", "Manzana verde", "Limón"],
-      heart: ["Haba tonka", "Geranio", "Ambroxán"],
-      base: ["Vainilla", "Cedro", "Vetiver", "Musgo de roble"],
-    },
-    description:
-      "Vitalidad, seducción y carácter mediterráneo. Una fragancia intensa que combina la frescura de la menta con la calidez de la vainilla.",
-    sizeMl: 100,
-    price: 125,
-    stock: 7,
-    image: "/images/products/versace-eros.jpg",
-  },
-  {
-    id: "p-ambre-nuit",
-    name: "Ambre Nuit",
-    brand: "Aurum Privé",
-    category: "Unisex",
-    family: "Oriental ámbar",
-    notes: {
-      top: ["Bergamota", "Pimienta negra"],
-      heart: ["Rosa turca", "Azafrán", "Incienso"],
-      base: ["Ámbar", "Vainilla bourbon", "Benjuí", "Sándalo"],
-    },
-    description:
-      "La firma olfativa de la casa. Una composición envolvente de ámbar, especias y pétalos oscuros, creada para quienes dejan huella.",
+      "Calidez aterciopelada envuelta en especias doradas. Una estela opulenta y envolvente que evoca palacios iluminados por velas bajo el cielo del desierto.",
     sizeMl: 100,
     price: 240,
-    stock: 4,
-    image: "/images/products/ambre-nuit.jpg",
+    stock: 10,
+    image:
+      "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=80",
   },
   {
-    id: "p-golden-hour",
-    name: "Golden Hour",
-    brand: "Honeymoon",
+    id: "p-nuit-de-santal",
+    name: "Nuit de Santal",
+    brand: "Maison Nocturne",
     category: "Unisex",
-    family: "Floral frutal",
+    family: "Oriental Amaderado",
     notes: {
-      top: ["Mandarina", "Pera", "Bayas rosas"],
-      heart: ["Peonía", "Jazmín", "Rosa"],
-      base: ["Almizcle", "Ámbar", "Madera de cachemira"],
+      top: ["Enebro", "Ciprés Oscuro", "Pimienta Negra"],
+      heart: ["Sándalo de Mysore", "Iris Pallida", "Madera de Guayaco"],
+      base: ["Cedro del Atlas", "Vetiver Ahumado", "Almizcle Blanco"],
     },
     description:
-      "La luminosidad de las últimas horas del día en un frasco. Frutas jugosas, flores suaves y un fondo de almizcle dorado.",
-    sizeMl: 50,
-    price: 95,
-    stock: 16,
-    image: "/images/products/honeymoon.jpg",
+      "El sándalo cremoso de Mysore se encuentra con el misterio del cedro del Atlas y un susurro de iris empolvado. Elegancia silenciosa y magnética.",
+    sizeMl: 75,
+    price: 260,
+    stock: 12,
+    image:
+      "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=80",
   },
   {
-    id: "p-oud-mood",
-    name: "Oud Mood",
-    brand: "Shuhrah",
-    category: "Árabes",
-    family: "Oriental amaderada",
+    id: "p-rose-de-velours",
+    name: "Rose de Velours",
+    brand: "Privé Collection",
+    category: "Dama",
+    family: "Floral Nocturno",
     notes: {
-      top: ["Azafrán", "Rosa"],
-      heart: ["Oud", "Pachulí"],
-      base: ["Ámbar", "Vainilla", "Almizcle"],
+      top: ["Grosella Negra", "Lichi Oscuro", "Mandarina Roja"],
+      heart: ["Rosa Turca", "Jazmín Sambac", "Geranio"],
+      base: ["Pachulí de Indonesia", "Madera de Cachemira", "Almizcle"],
     },
     description:
-      "Una interpretación contemporánea del oud. Profunda, cálida y envolvente, con la nobleza de la rosa y el azafrán.",
+      "Una rosa profunda y aterciopelada cosechada al anochecer, realzada con grosella negra y un fondo seductor de pachulí oscuro y almizcle.",
     sizeMl: 100,
-    price: 145,
-    stock: 8,
-    image: "/images/products/oud-mood.jpg",
+    price: 225,
+    stock: 14,
+    image:
+      "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=900&q=80",
   },
   {
-    id: "p-turath",
-    name: "Turath",
-    brand: "Sultan & Co.",
+    id: "p-elixir-de-sultan",
+    name: "Élixir du Sultan",
+    brand: "Héritage Royal",
     category: "Árabes",
-    family: "Oriental especiada",
+    family: "Oud Imperial",
     notes: {
-      top: ["Cardamomo", "Azafrán"],
-      heart: ["Oud", "Rosa de Taif"],
-      base: ["Ámbar gris", "Sándalo", "Almizcle"],
+      top: ["Azafrán Real", "Clavo de Olor", "Naranja Amarga"],
+      heart: ["Oud Envejecido", "Miel de Azahar", "Papiro"],
+      base: ["Ámbar Gris", "Cuero Oscuro", "Vainilla Bourbon"],
     },
     description:
-      "Un aceite de perfume concentrado de inspiración beduina. Heritage, herencia y misterio en una estela íntima y persistente.",
-    sizeMl: 12,
-    price: 95,
-    stock: 6,
-    image: "/images/products/turath.jpg",
+      "La joya de la casa. Un elixir majestuoso que combina oud envejecido, miel silvestre y resinas preciosas en un frasco diseñado para perdurar en la memoria.",
+    sizeMl: 100,
+    price: 320,
+    stock: 16,
+    image:
+      "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    id: "p-cuir-imperial",
+    name: "Cuir Impérial",
+    brand: "Maison Nocturne",
+    category: "Caballero",
+    family: "Oriental Amaderado",
+    notes: {
+      top: ["Tomillo Blanco", "Frambuesa Negra", "Azafrán"],
+      heart: ["Olíbano", "Jazmín Nocturno", "Gamuza"],
+      base: ["Cuero Negro", "Madera de Ámbar", "Abedul Ahumado"],
+    },
+    description:
+      "Fuerza y sofisticación en perfecta armonía. Un cuero fino y especiado suavizado por flores oscuras y maderas nobles de proyección inconfundible.",
+    sizeMl: 100,
+    price: 270,
+    stock: 8,
+    image:
+      "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    id: "p-bergamote-dor",
+    name: "Bergamote d'Or",
+    brand: "Atelier Doré",
+    category: "Unisex",
+    family: "Cítrico Aromático",
+    notes: {
+      top: ["Bergamota de Calabria", "Yuzu", "Neroli"],
+      heart: ["Té Negro Ahumado", "Lavanda Francesa", "Salvia"],
+      base: ["Ámbar Blanco", "Cedro de Virginia", "Vetiver"],
+    },
+    description:
+      "Frescura luminosa con alma nocturna. La bergamota de Calabria resplandece sobre un corazón aromático de té negro y un fondo elegante de ámbar claro.",
+    sizeMl: 100,
+    price: 195,
+    stock: 10,
+    image:
+      "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    id: "p-jasmin-minuit",
+    name: "Jasmin de Minuit",
+    brand: "Héritage Royal",
+    category: "Dama",
+    family: "Floral Nocturno",
+    notes: {
+      top: ["Pera Oscura", "Pimienta Rosa", "Flor de Azahar"],
+      heart: ["Jazmín Sambac", "Nardo de Grasse", "Ylang-Ylang"],
+      base: ["Ámbar Gris", "Sándalo Australiano", "Vainilla"],
+    },
+    description:
+      "Un tributo a la flor que solo revela su secreto bajo la luna. Jazmín sambac embriagador entrelazado con nardo cremoso y ámbar gris.",
+    sizeMl: 75,
+    price: 250,
+    stock: 12,
+    image:
+      "https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=900&q=80",
   },
 ];
 

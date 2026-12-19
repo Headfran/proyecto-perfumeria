@@ -1,10 +1,9 @@
 "use client";
 
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { ArrowUpRight, Check, ShoppingBag } from "lucide-react";
+import { Check, ChevronRight, ShoppingBag } from "lucide-react";
 import cardStyles from "@/components/features/ProductCard.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
-import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/context/StoreContext";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
@@ -51,12 +50,6 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
     onOpenDetails(product.id);
   };
 
-  const addLabel = isOutOfStock
-    ? "Agotado"
-    : isMaxedInCart
-      ? "En bolsa"
-      : "Añadir";
-
   return (
     <article onClick={handleCardClick} className={cardStyles.card}>
       <div className={cardStyles.media}>
@@ -69,14 +62,14 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
           />
         </div>
 
+        <div aria-hidden="true" className={cardStyles.imageShade} />
+
         <button
           type="button"
           onClick={() => onOpenDetails(product.id)}
           aria-label={`Ver detalles de ${product.brand} ${product.name}`}
           className={cardStyles.imageButton}
         />
-
-        <div aria-hidden="true" className={cardStyles.imageShade} />
 
         <div className={cardStyles.badges}>
           <span className={cardStyles.badge}>{product.category}</span>
@@ -91,10 +84,30 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
           ) : null}
         </div>
 
-        <span className={cardStyles.quickView}>
-          Ver detalles
-          <ArrowUpRight aria-hidden="true" size={14} strokeWidth={1.6} />
-        </span>
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={isOutOfStock || isMaxedInCart}
+          aria-label={
+            isOutOfStock
+              ? `${product.name} está agotado`
+              : isMaxedInCart
+                ? `${product.name}: ya tienes todas las unidades disponibles en tu bolsa`
+                : `Añadir ${product.name} a la bolsa`
+          }
+          title={
+            isMaxedInCart && !isOutOfStock
+              ? "Ya tienes todas las unidades disponibles en tu bolsa"
+              : undefined
+          }
+          className={cardStyles.addButton}
+        >
+          {isMaxedInCart && !isOutOfStock ? (
+            <Check aria-hidden="true" size={18} strokeWidth={1.8} />
+          ) : (
+            <ShoppingBag aria-hidden="true" size={18} strokeWidth={1.6} />
+          )}
+        </button>
       </div>
 
       <div className={cardStyles.body}>
@@ -115,54 +128,22 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
 
         <p className={cardStyles.meta}>
           {product.sizeMl} ml
-          <span
-            aria-hidden="true"
-            className={cardStyles.metaDot}
-          />
+          <span aria-hidden="true" className={cardStyles.metaDot} />
           {product.family}
         </p>
 
-        <div className={cardStyles.priceArea}>
-          <div className={cardStyles.priceRow}>
-            <div className={cardStyles.priceBlock}>
-              <p className={cardStyles.price}>{basePrice}</p>
-              <p className={cardStyles.bsPrice}>{bsPrice}</p>
-            </div>
+        <p className={cardStyles.description}>{product.description}</p>
 
-            <button
-              type="button"
-              onClick={handleAdd}
-              disabled={isOutOfStock || isMaxedInCart}
-              aria-label={
-                isOutOfStock
-                  ? `${product.name} está agotado`
-                  : isMaxedInCart
-                    ? `${product.name}: ya tienes todas las unidades disponibles en tu bolsa`
-                    : `Añadir ${product.name} a la bolsa`
-              }
-              title={
-                isMaxedInCart && !isOutOfStock
-                  ? "Ya tienes todas las unidades disponibles en tu bolsa"
-                  : undefined
-              }
-              className={buttonClasses(
-                isOutOfStock ? "quiet" : "outline",
-                "sm",
-                cardStyles.addButton,
-              )}
-            >
-              {isMaxedInCart && !isOutOfStock ? (
-                <Check aria-hidden="true" size={14} strokeWidth={1.8} />
-              ) : !isOutOfStock ? (
-                <ShoppingBag
-                  aria-hidden="true"
-                  size={14}
-                  strokeWidth={1.6}
-                />
-              ) : null}
-              {addLabel}
-            </button>
+        <div className={cardStyles.priceArea}>
+          <div className={cardStyles.priceBlock}>
+            <p className={cardStyles.price}>{basePrice}</p>
+            <p className={cardStyles.bsPrice}>{bsPrice}</p>
           </div>
+
+          <span aria-hidden="true" className={cardStyles.details}>
+            Ver detalle
+            <ChevronRight size={14} strokeWidth={1.6} />
+          </span>
         </div>
       </div>
     </article>

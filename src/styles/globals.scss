@@ -97,8 +97,8 @@ video {
 }
 
 ::selection {
-  background-color: $gold;
-  color: $obsidian;
+  background-color: rgba($gold, 0.35);
+  color: $foreground;
 }
 
 :focus-visible {
@@ -134,24 +134,32 @@ dialog::backdrop {
   }
 }
 
+// Barra de desplazamiento dorada y brillante (igual que el diseño HTML)
 @supports selector(::-webkit-scrollbar) {
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
 
   ::-webkit-scrollbar-track {
-    background: $obsidian;
+    background: $background;
   }
 
   ::-webkit-scrollbar-thumb {
-    border: 2px solid $obsidian;
     border-radius: $radius-pill;
-    background: rgba($gold, 0.28);
+    background: linear-gradient(180deg, $gold-dark, $gold, $gold-dark);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba($gold, 0.48);
+    background: linear-gradient(180deg, $gold, $gold-light, $gold);
+  }
+}
+
+// Firefox
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: $gold $background;
   }
 }
 

@@ -25,22 +25,8 @@ export function Catalog() {
     <section id="catalogo" className={catalogStyles.section}>
       <div className={catalogStyles.container}>
         <div className={catalogStyles.header}>
-          <div>
-            <div className={catalogStyles.eyebrowRow}>
-              <span aria-hidden="true" className={catalogStyles.eyebrowLine} />
-              <span className={catalogStyles.eyebrowText}>
-                La colección
-              </span>
-            </div>
-            <h2 className={catalogStyles.title}>
-              Fragancias que{" "}
-              <em className={catalogStyles.titleEm}>permanecen</em>
-            </h2>
-          </div>
-          <p className={catalogStyles.description}>
-            Una selección editorial de alta perfumería. Explora por familia,
-            encuentra tu signo olfativo y llévalo contigo en un pedido.
-          </p>
+          <span className={catalogStyles.eyebrow}>Catálogo exclusivo</span>
+          <h2 className={catalogStyles.title}>Nuestra colección</h2>
         </div>
 
         <CatalogFilters

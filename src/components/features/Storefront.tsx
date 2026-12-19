@@ -6,6 +6,7 @@ import { Catalog } from "@/components/features/Catalog";
 import { HeroCarousel } from "@/components/features/HeroCarousel";
 import { SiteFooter } from "@/components/features/SiteFooter";
 import { SiteHeader } from "@/components/features/SiteHeader";
+import { WhatsAppFloatButton } from "@/components/features/WhatsAppFloatButton";
 import storefrontStyles from "@/components/features/Storefront.module.scss";
 import { useStore } from "@/context/StoreContext";
 
@@ -49,6 +50,8 @@ export function Storefront() {
       <SiteFooter />
 
       {isCartOpen ? <CartDrawer onClose={closeCart} /> : null}
+
+      <WhatsAppFloatButton />
     </div>
   );
 }

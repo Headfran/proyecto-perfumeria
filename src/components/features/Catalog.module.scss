@@ -1,15 +1,14 @@
 .section {
-  padding-block: 5rem;
+  padding-block: 3.5rem;
   background-color: $background;
-  scroll-margin-top: 10rem;
+  scroll-margin-top: 3.5rem;
 
   @include sm {
-    padding-block: 6rem;
+    padding-block: 4.5rem;
   }
 
   @include lg {
-    padding-block: 7rem;
-    scroll-margin-top: 6rem;
+    padding-block: 5rem;
   }
 }
 
@@ -20,83 +19,46 @@
 .header {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
-  border-bottom: 1px solid rgba($gold, 0.1);
-  padding-bottom: 2.5rem;
-
-  @include lg {
-    flex-direction: row;
-    align-items: flex-end;
-    justify-content: space-between;
-  }
+  gap: 0.25rem;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid rgba($gold, 0.15);
 }
 
-.eyebrowRow {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.eyebrowLine {
-  width: 2.5rem;
-  height: 1px;
-  background-color: rgba($gold, 0.6);
-}
-
-.eyebrowText {
-  @include eyebrow(0.625rem, 0.3em);
-  color: $gold-light;
+.eyebrow {
+  @include eyebrow(0.6875rem, 0.28em);
+  font-family: $font-serif;
+  color: $gold;
 }
 
 .title {
-  max-width: 48rem;
-  margin-top: 1.25rem;
-  text-wrap: balance;
   font-family: $font-serif;
-  font-size: 2.25rem;
-  font-weight: 500;
-  line-height: 0.95;
-  letter-spacing: -0.01em;
+  font-size: 1.875rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
   color: $foreground;
 
   @include sm {
-    font-size: 3rem;
-  }
-
-  @include lg {
-    font-size: 3.75rem;
+    font-size: 2.25rem;
   }
 }
 
-.titleEm {
-  font-weight: 300;
-  font-style: italic;
-  color: $gold-light;
-}
-
-.description {
-  max-width: 24rem;
-  font-family: $font-sans;
-  font-size: 0.875rem;
-  line-height: 1.6;
-  color: $muted;
-}
-
+// 1 columna en celular, 2 en tablet, 3 en laptop, 4 en pantalla grande
+// 2 columnas en celular, 3 en tablet y laptop, 4 en pantalla grande
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-  margin-top: 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 
   @include sm {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
-    margin-top: 2.5rem;
+    gap: 1.25rem;
+    margin-top: 2rem;
   }
 
-  @include lg {
+  @include md {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.75rem;
+    gap: 1.5rem;
   }
 
   @include xl {
@@ -108,34 +70,33 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: 2.5rem;
-  border: 1px dashed rgba($gold, 0.2);
-  padding: 5rem 1.5rem;
+  margin-top: 2rem;
+  padding: 4rem 1.25rem;
+  border: 1px solid rgba($gold, 0.15);
+  border-radius: 1rem;
+  background-color: rgba($charcoal, 0.5);
   text-align: center;
 }
 
 .emptyIcon {
-  color: rgba($gold, 0.7);
+  margin-bottom: 0.75rem;
+  color: rgba($gold, 0.6);
 }
 
 .emptyTitle {
-  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
   font-family: $font-serif;
-  font-size: 1.875rem;
-  font-weight: 500;
-  line-height: 1.2;
+  font-size: 1.25rem;
   color: $foreground;
 }
 
 .emptyText {
   max-width: 28rem;
-  margin-top: 0.5rem;
-  font-family: $font-sans;
   font-size: 0.875rem;
   line-height: 1.6;
   color: $muted;
 }
 
 .emptyAction {
-  margin-top: 1.75rem;
+  margin-top: 1.5rem;
 }

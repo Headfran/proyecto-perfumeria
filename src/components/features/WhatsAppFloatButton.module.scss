@@ -1,0 +1,26 @@
+.button {
+  position: fixed;
+  right: 1.25rem;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  z-index: $z-header - 10;
+  display: inline-flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-pill;
+  background: linear-gradient(135deg, $gold-dark, $gold 50%, $gold-light);
+  color: $obsidian;
+  box-shadow: 0 0 30px rgba($gold, 0.35);
+  transition:
+    filter $transition-base,
+    transform $transition-fast;
+
+  &:hover {
+    filter: brightness(1.12);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}

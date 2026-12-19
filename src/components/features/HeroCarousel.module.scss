@@ -1,312 +1,82 @@
 .hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-bottom: 1px solid rgba($gold, 0.1);
-  background-color: $background;
-}
-
-.stage {
-  position: relative;
-  width: 100%;
-  height: min(78svh, 820px);
-  min-height: 640px;
-}
-
-.imageLayer {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 1100ms ease-out;
-}
-
-.imageLayerActive {
-  opacity: 1;
-}
-
-.shade {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(
-      90deg,
-      rgba($obsidian, 0.97) 0%,
-      rgba($obsidian, 0.82) 36%,
-      rgba($obsidian, 0.28) 72%,
-      rgba($obsidian, 0.12) 100%
+  padding: 3rem 1.25rem 4rem;
+  border-bottom: 1px solid rgba($gold, 0.15);
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 50% 36%,
+      rgba($gold, 0.24),
+      rgba($gold, 0.06) 55%,
+      transparent 80%
     ),
-    linear-gradient(
-      180deg,
-      rgba($obsidian, 0.16) 0%,
-      transparent 28%,
-      rgba($obsidian, 0.94) 100%
-    );
-
-  @include mobile {
-    background-image: linear-gradient(
-      180deg,
-      rgba($obsidian, 0.45) 0%,
-      rgba($obsidian, 0.78) 38%,
-      rgba($obsidian, 0.97) 100%
-    );
-  }
-}
-
-.contentWrap {
-  @include container;
-  position: relative;
-  z-index: 10;
-  display: flex;
-  height: 100%;
-  align-items: center;
-  padding-top: 4rem;
-  padding-bottom: 7rem;
+    $background;
+  text-align: center;
 
   @include sm {
-    padding-bottom: 8rem;
+    padding: 4rem 2rem 5rem;
   }
 }
 
-.slide {
-  max-width: 48rem;
-  animation: fade-up 700ms $ease-luxury both;
-}
+// mix-blend-mode: el negro del logo desaparece y queda solo el dorado.
+.logo {
+  width: 100%;
+  max-width: 17.5rem;
+  height: auto;
+  margin-inline: auto;
+  mix-blend-mode: screen;
 
-.eyebrowRow {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.eyebrowLine {
-  width: 2.5rem;
-  height: 1px;
-  background-color: rgba($gold, 0.7);
-}
-
-.eyebrowText {
-  @include eyebrow(0.625rem, 0.3em);
-  color: $gold-light;
+  @include sm {
+    max-width: 25rem;
+  }
 }
 
 .title {
   max-width: 48rem;
-  text-wrap: balance;
-  font-family: $font-serif;
-  font-size: clamp(3rem, 7vw, 6.5rem);
-  font-weight: 500;
-  line-height: 0.9;
-  letter-spacing: -0.02em;
+  margin: 1.5rem auto 0;
   color: $foreground;
-}
-
-.subtitle {
-  margin-top: 1.5rem;
-  max-width: 36rem;
-  font-family: $font-sans;
-  font-size: 1rem;
-  line-height: 1.6;
-  color: rgba($foreground, 0.75);
+  font-family: $font-body-serif;
+  font-size: 2.5rem;
+  font-weight: 500;
+  line-height: 1.05;
 
   @include sm {
-    font-size: 1.125rem;
+    font-size: 3.75rem;
   }
 }
 
-.ctaWrap {
-  margin-top: 2.25rem;
+.lead {
+  max-width: 28rem;
+  margin: 1.25rem auto 0;
+  color: $muted;
+  font-size: 0.9rem;
+  line-height: 1.7;
+
+  @include sm {
+    font-size: 1rem;
+  }
 }
 
 .cta {
-  svg {
-    transition: transform $transition-base;
-  }
-
-  &:hover svg {
-    transform: translateX(0.25rem);
-  }
-}
-
-.controls {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 20;
-}
-
-.controlsInner {
-  @include container;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding-bottom: 1.5rem;
-
-  @include sm {
-    padding-bottom: 2rem;
-  }
-}
-
-.dotsGroup {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.dots {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.dotButton {
-  @include button-reset;
-  padding-block: 0.5rem;
-}
-
-.dotBar {
-  display: block;
-  width: 1.25rem;
-  height: 2px;
-  background-color: rgba($foreground, 0.3);
-  transition:
-    width 500ms $ease-luxury,
-    background-color $transition-base;
-}
-
-.dotBarActive {
-  width: 2.5rem;
-  background-color: $gold;
-}
-
-.dotButton:hover .dotBar:not(.dotBarActive) {
-  background-color: rgba($foreground, 0.6);
-}
-
-.count {
-  display: none;
-  font-family: $font-sans;
-  font-size: 0.625rem;
-  font-weight: 500;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: $muted;
-
-  @include sm {
-    display: inline;
-  }
-}
-
-.countDivider {
-  margin-inline: 0.25rem;
-  color: rgba($muted, 0.4);
-}
-
-.arrows {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.arrowButton {
   display: inline-flex;
-  width: 2.5rem;
-  height: 2.5rem;
+  min-height: 2.75rem;
   align-items: center;
-  justify-content: center;
-  border: 1px solid rgba($gold, 0.25);
-  border-radius: $radius-pill;
-  background-color: rgba($background, 0.35);
-  color: $gold-light;
-  backdrop-filter: blur(4px);
+  margin-top: 2rem;
+  padding-inline: 2rem;
+  background: linear-gradient(135deg, $gold-dark, $gold 50%, $gold-light);
+  color: $obsidian;
+  font-family: $font-sans;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   transition:
-    border-color $transition-base,
-    background-color $transition-base;
+    filter $transition-base,
+    transform $transition-fast;
 
   &:hover {
-    border-color: rgba($gold, 0.6);
-    background-color: rgba($gold, 0.1);
+    filter: brightness(1.1);
   }
-}
 
-/* Portada de respaldo cuando el dueño elimina todos los banners */
-.fallback {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  min-height: 640px;
-  align-items: center;
-  overflow: hidden;
-  border-bottom: 1px solid rgba($gold, 0.1);
-  background-color: $background;
-
-  @include lg {
-    min-height: 700px;
-  }
-}
-
-.fallbackAmbient {
-  @include ambient-gold;
-  position: absolute;
-  inset: 0;
-}
-
-.fallbackPattern {
-  position: absolute;
-  inset: 0;
-  opacity: 0.6;
-  background-image:
-    linear-gradient(to right, rgba($gold, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba($gold, 0.06) 1px, transparent 1px);
-  background-size: 88px 88px;
-}
-
-.fallbackGlow {
-  position: absolute;
-  top: 50%;
-  right: -8rem;
-  width: 34rem;
-  height: 34rem;
-  border-radius: 50%;
-  background-color: rgba($gold, 0.1);
-  filter: blur(64px);
-  transform: translateY(-50%);
-}
-
-.fallbackContentWrap {
-  @include container;
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  padding-block: 4rem 6rem;
-}
-
-.fallbackTitle {
-  max-width: 48rem;
-}
-
-.fallbackMark {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: none;
-  padding: 2.5rem;
-  pointer-events: none;
-  opacity: 0.2;
-
-  @include lg {
-    display: block;
-  }
-}
-
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
+  &:active {
+    transform: scale(0.97);
   }
 }
