@@ -1,0 +1,283 @@
+.srOnly {
+  @include visually-hidden;
+}
+
+.eyebrowLabel {
+  @include eyebrow(0.625rem, 0.3em);
+  color: $gold-light;
+}
+
+.title {
+  margin-top: 1rem;
+  max-width: 48rem;
+  text-wrap: balance;
+  font-family: $font-serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: $foreground;
+
+  @include sm {
+    font-size: 3rem;
+  }
+}
+
+.description {
+  margin-top: 0.75rem;
+  max-width: 42rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.demoNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: rgba($surface, 0.5);
+  padding: 1rem;
+}
+
+.demoIcon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: $gold-light;
+}
+
+.demoText {
+  font-family: $font-sans;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.form {
+  margin-top: 2rem;
+}
+
+.grid {
+  display: grid;
+  gap: 1.5rem;
+
+  @include xl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  border: 1px solid rgba($gold, 0.15);
+  background-color: $surface;
+  padding: 1.25rem;
+
+  @include sm {
+    padding: 1.5rem;
+  }
+}
+
+.contactCard {
+  @extend .card;
+  margin-top: 1.5rem;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.cardIconWrap {
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba($gold, 0.2);
+  background-color: rgba($gold, 0.05);
+  color: $gold-light;
+}
+
+.cardTitle {
+  font-family: $font-serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: $foreground;
+}
+
+.cardDescription {
+  margin-top: 0.375rem;
+  font-family: $font-sans;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.fieldset {
+  margin-top: 1.5rem;
+}
+
+.currencyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.currencyOption {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+  flex-direction: column;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: rgba($background, 0.3);
+  padding: 1rem;
+  transition:
+    border-color $transition-base,
+    background-color $transition-base;
+
+  &:hover {
+    border-color: rgba($gold, 0.4);
+  }
+
+  &:focus-within {
+    outline: 1px solid $gold;
+    outline-offset: 2px;
+  }
+}
+
+.currencyOptionSelected {
+  border-color: $gold;
+  background-color: rgba($gold, 0.08);
+
+  &:hover {
+    border-color: $gold;
+  }
+}
+
+.radioInput {
+  @include visually-hidden;
+}
+
+.currencySymbol {
+  font-family: $font-serif;
+  font-size: 1.875rem;
+  line-height: 1;
+  color: $gold-light;
+}
+
+.currencyCode {
+  margin-top: 0.75rem;
+  font-family: $font-sans;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $foreground;
+}
+
+.currencyName {
+  margin-top: 0.25rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  color: $muted;
+}
+
+.currencyCheck {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  color: $gold-light;
+}
+
+.fieldNote {
+  margin-top: 1rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.6;
+  color: rgba($muted, 0.6);
+}
+
+.rateField {
+  margin-top: 1.5rem;
+}
+
+.previewBox {
+  margin-top: 1.25rem;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: rgba($background, 0.4);
+  padding: 1rem;
+}
+
+.previewLabel {
+  @include eyebrow(0.5625rem, 0.3em);
+  color: $muted;
+}
+
+.previewRate {
+  margin-top: 0.5rem;
+  font-family: $font-serif;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: $gold-light;
+}
+
+.previewExample {
+  margin-top: 0.75rem;
+  font-family: $font-sans;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.previewExampleValue {
+  color: rgba($foreground, 0.8);
+}
+
+.contactGrid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+
+  @include md {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fullWidth {
+  @include md {
+    grid-column: 1 / -1;
+  }
+}
+
+.formFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 2rem;
+  border-top: 1px solid rgba($gold, 0.1);
+  padding-top: 1.5rem;
+
+  @include sm {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.footerNote {
+  max-width: 32rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.6;
+  color: rgba($muted, 0.6);
+}
+
+.saveButton {
+  flex-shrink: 0;
+}

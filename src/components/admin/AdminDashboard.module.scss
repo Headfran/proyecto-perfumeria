@@ -1,0 +1,414 @@
+.page {
+  position: relative;
+  min-height: 100dvh;
+  background-color: $background;
+}
+
+.ambient {
+  @include ambient-gold;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+}
+
+.shell {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: none;
+  width: 18rem;
+  height: 100dvh;
+  flex-shrink: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  border-right: 1px solid rgba($gold, 0.1);
+  background-color: rgba(#0c0c0c, 0.95);
+  padding: 1.5rem;
+
+  @include lg {
+    display: flex;
+  }
+}
+
+.brandLink {
+  display: inline-flex;
+  width: fit-content;
+  transition: opacity $transition-base;
+
+  &:hover {
+    opacity: 0.8;
+  }
+}
+
+.privateLabel {
+  margin-top: 1rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: rgba($muted, 0.5);
+}
+
+.sideNav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: 2.5rem;
+}
+
+.sideTab {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid transparent;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  color: $muted;
+  transition:
+    border-color $transition-base,
+    background-color $transition-base,
+    color $transition-base;
+
+  &:hover {
+    border-color: rgba($gold, 0.15);
+    background-color: rgba($gold, 0.03);
+    color: $foreground;
+  }
+}
+
+.sideTabActive {
+  border-color: rgba($gold, 0.3);
+  background-color: rgba($gold, 0.08);
+  color: $gold-light;
+
+  &:hover {
+    border-color: rgba($gold, 0.3);
+    background-color: rgba($gold, 0.08);
+    color: $gold-light;
+  }
+}
+
+.sideTabIcon {
+  flex-shrink: 0;
+}
+
+.sideTabLabel {
+  flex: 1;
+  font-family: $font-sans;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.sideTabCount {
+  min-width: 1.25rem;
+  border: 1px solid rgba($gold, 0.1);
+  padding: 0.125rem 0.375rem;
+  text-align: center;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: rgba($muted, 0.7);
+}
+
+.sideTabCountActive {
+  border-color: transparent;
+  background-color: $gold;
+  color: $obsidian;
+}
+
+.sidebarFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+.sessionBox {
+  border-top: 1px solid rgba($gold, 0.1);
+  padding-top: 1.25rem;
+}
+
+.sessionLabel {
+  @include eyebrow(0.5625rem, 0.3em);
+  color: $gold-light;
+}
+
+.sessionEmail {
+  margin-top: 0.75rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: $foreground;
+}
+
+.sessionNote {
+  margin-top: 0.25rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: rgba($muted, 0.5);
+}
+
+.fullButton {
+  width: 100%;
+}
+
+.content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid rgba($gold, 0.1);
+  background-color: rgba($background, 0.85);
+  backdrop-filter: blur(24px);
+}
+
+.topbarInner {
+  display: flex;
+  height: 4rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-inline: 1.25rem;
+
+  @include sm {
+    padding-inline: 2rem;
+  }
+
+  @include lg {
+    padding-inline: 2.5rem;
+  }
+}
+
+.mobileBrandLink {
+  display: inline-flex;
+
+  @include lg {
+    display: none;
+  }
+}
+
+.topbarTitle {
+  display: none;
+
+  @include lg {
+    display: block;
+  }
+}
+
+.topbarEyebrow {
+  @include eyebrow(0.5625rem, 0.3em);
+  color: $gold-light;
+}
+
+.topbarTitleText {
+  margin-top: 0.25rem;
+  font-family: $font-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: $foreground;
+}
+
+.topbarActions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+
+  @include sm {
+    gap: 0.5rem;
+  }
+}
+
+.demoChip {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid rgba($gold, 0.15);
+  padding: 0.375rem 0.625rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+
+  @include sm {
+    display: inline-flex;
+  }
+}
+
+.demoDot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background-color: rgba($gold, 0.7);
+}
+
+.mobileActions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+
+  @include lg {
+    display: none;
+  }
+}
+
+.mobileNav {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-top: 1px solid rgba($gold, 0.1);
+  padding: 0.5rem 1rem;
+
+  @include no-scrollbar;
+
+  @include lg {
+    display: none;
+  }
+}
+
+.mobileTab {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid transparent;
+  padding: 0.5rem 0.875rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+  transition:
+    border-color $transition-base,
+    background-color $transition-base,
+    color $transition-base;
+
+  &:hover {
+    border-color: rgba($gold, 0.15);
+    color: $foreground;
+  }
+}
+
+.mobileTabActive {
+  border-color: rgba($gold, 0.3);
+  background-color: rgba($gold, 0.08);
+  color: $gold-light;
+
+  &:hover {
+    border-color: rgba($gold, 0.3);
+    color: $gold-light;
+  }
+}
+
+.mobileTabCount {
+  font-size: 0.5625rem;
+  color: rgba($muted, 0.6);
+}
+
+.main {
+  position: relative;
+  flex: 1;
+  padding: 2rem 1.25rem;
+
+  @include sm {
+    padding: 2rem;
+  }
+
+  @include lg {
+    padding: 2.5rem;
+  }
+}
+
+.mainInner {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.panel {
+  animation: fade-in 400ms ease-out both;
+}
+
+.loading {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.75rem;
+  overflow: hidden;
+  background-color: $background;
+  padding-inline: 1.5rem;
+  text-align: center;
+}
+
+.loadingAmbient {
+  @include ambient-gold;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.loadingBrand {
+  position: relative;
+}
+
+.loadingText {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.spin {
+  color: $gold-light;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

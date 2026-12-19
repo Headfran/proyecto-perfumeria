@@ -1,0 +1,142 @@
+.srOnly {
+  @include visually-hidden;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dropzone {
+  display: flex;
+  min-height: 10rem;
+  margin-top: 0.5rem;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba($gold, 0.25);
+  background-color: rgba($background, 0.3);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  transition:
+    border-color $transition-base,
+    background-color $transition-base,
+    opacity $transition-base;
+
+  &:hover {
+    border-color: rgba($gold, 0.5);
+    background-color: rgba($gold, 0.03);
+  }
+}
+
+.dropzoneActive {
+  border-color: $gold;
+  background-color: rgba($gold, 0.06);
+}
+
+.dropzoneBusy {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.iconWrap {
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba($gold, 0.25);
+  border-radius: $radius-pill;
+  background-color: rgba($background, 0.5);
+  color: $gold-light;
+}
+
+.dropTitle {
+  margin-top: 1rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  color: $foreground;
+}
+
+.dropHint {
+  @include eyebrow(0.5625rem, 0.18em);
+  margin-top: 0.375rem;
+  color: rgba($muted, 0.6);
+}
+
+.previewWrap {
+  margin-top: 0.5rem;
+}
+
+.previewFrame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: $surface-raised;
+  transition: border-color $transition-base;
+}
+
+.previewFrameActive {
+  border-color: $gold;
+}
+
+.previewProduct {
+  width: 7rem;
+  aspect-ratio: 4 / 5;
+
+  @include sm {
+    width: 8rem;
+  }
+}
+
+.previewBanner {
+  width: 100%;
+  max-width: 28rem;
+  aspect-ratio: 16 / 9;
+}
+
+.processingOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: $gold-light;
+}
+
+.processingText {
+  @include eyebrow(0.5625rem, 0.18em);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.changeLabel {
+  cursor: pointer;
+}
+
+.changeLabelBusy {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,373 @@
+.closeButton {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 30;
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba($gold, 0.25);
+  border-radius: $radius-pill;
+  background-color: rgba(0, 0, 0, 0.6);
+  color: $gold-light;
+  backdrop-filter: blur(12px);
+  transition:
+    border-color $transition-base,
+    background-color $transition-base;
+
+  &:hover {
+    border-color: rgba($gold, 0.6);
+    background-color: rgba(0, 0, 0, 0.8);
+  }
+}
+
+.grid {
+  display: grid;
+
+  @include md {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+}
+
+.media {
+  position: relative;
+  width: 100%;
+  height: 16rem;
+  overflow: hidden;
+  background-color: $surface-raised;
+
+  @include sm {
+    height: 20rem;
+  }
+
+  @include md {
+    height: auto;
+    min-height: 660px;
+  }
+}
+
+.imageShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    180deg,
+    rgba($background, 0.1) 0%,
+    transparent 35%,
+    rgba($background, 0.65) 100%
+  );
+}
+
+.imageBrand {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.imageBrandLine {
+  width: 2rem;
+  height: 1px;
+  background-color: rgba($gold, 0.7);
+}
+
+.imageBrandText {
+  @include eyebrow(0.5625rem, 0.3em);
+  color: $gold-light;
+}
+
+.content {
+  padding: 2rem 1.5rem 1.5rem;
+
+  @include sm {
+    padding: 2rem;
+  }
+
+  @include md {
+    padding: 3rem 2.5rem 2.5rem;
+  }
+}
+
+.brandLabel {
+  @include eyebrow(0.625rem, 0.3em);
+  color: $gold-light;
+}
+
+.title {
+  margin-top: 0.75rem;
+  text-wrap: balance;
+  font-family: $font-serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 0.94;
+  letter-spacing: -0.01em;
+  color: $foreground;
+
+  @include sm {
+    font-size: 3rem;
+  }
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.categoryBadge {
+  border: 1px solid rgba($gold, 0.2);
+  padding: 0.25rem 0.5rem;
+  color: $gold-light;
+}
+
+.metaDot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background-color: rgba($gold, 0.4);
+}
+
+.description {
+  margin-top: 1.5rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.notesSection {
+  margin-top: 1.75rem;
+  border-top: 1px solid rgba($gold, 0.1);
+  padding-top: 1.5rem;
+}
+
+.sectionLabel {
+  @include eyebrow(0.5625rem, 0.3em);
+  color: $gold-light;
+}
+
+.notesList {
+  margin-top: 1rem;
+}
+
+.noteRow {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 0.75rem;
+
+  & + & {
+    margin-top: 1rem;
+  }
+}
+
+.noteLabel {
+  padding-top: 0.125rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.noteValue {
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: rgba($foreground, 0.8);
+}
+
+.priceSection {
+  margin-top: 1.75rem;
+  border-top: 1px solid rgba($gold, 0.1);
+  padding-top: 1.5rem;
+}
+
+.priceHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.unitLabel {
+  @include eyebrow(0.5625rem, 0.28em);
+  color: $muted;
+}
+
+.price {
+  margin-top: 0.5rem;
+  font-family: $font-serif;
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1;
+  color: $gold-light;
+}
+
+.priceBs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+  font-family: $font-sans;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  color: $muted;
+}
+
+.priceBsDot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background-color: rgba($gold, 0.35);
+}
+
+.stockBlock {
+  text-align: right;
+}
+
+.stockLabel {
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.stockOut {
+  color: $color-danger;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.inBag {
+  margin-top: 0.375rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: rgba($gold-light, 0.75);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+
+  @include sm {
+    flex-direction: row;
+  }
+}
+
+.qtyControl {
+  display: flex;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid rgba($gold, 0.2);
+  background-color: rgba($background, 0.4);
+  padding-inline: 0.25rem;
+
+  @include sm {
+    width: 8rem;
+  }
+}
+
+.qtyButton {
+  @include button-reset;
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  color: $muted;
+  transition: color $transition-base;
+
+  &:hover {
+    color: $gold-light;
+  }
+
+  &:disabled {
+    pointer-events: none;
+    opacity: 0.3;
+  }
+}
+
+.qtyValue {
+  min-width: 1.5rem;
+  text-align: center;
+  font-family: $font-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: $foreground;
+}
+
+.addButton {
+  flex: 1;
+}
+
+.totalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  border-top: 1px solid rgba($gold, 0.1);
+  padding-top: 1rem;
+}
+
+.totalLabel {
+  @include eyebrow(0.5625rem, 0.2em);
+  color: $muted;
+}
+
+.totalValues {
+  text-align: right;
+}
+
+.totalPrice {
+  display: block;
+  font-family: $font-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: $gold-light;
+}
+
+.totalBs {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  color: $muted;
+}
+
+.stockNote {
+  margin-top: 0.75rem;
+  font-family: $font-sans;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: $muted;
+}

@@ -1,0 +1,33 @@
+.image {
+  object-fit: cover;
+}
+
+.fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: radial-gradient(
+    circle at 50% 30%,
+    #211d12 0%,
+    $surface 58%,
+    $background 100%
+  );
+}
+
+.fallbackMark {
+  @include gold-text;
+  font-family: $font-serif;
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.fallbackLabel {
+  @include eyebrow(0.5625rem, 0.18em);
+  color: rgba($muted, 0.7);
+  text-align: center;
+}

@@ -1,0 +1,141 @@
+.section {
+  padding-block: 5rem;
+  background-color: $background;
+  scroll-margin-top: 10rem;
+
+  @include sm {
+    padding-block: 6rem;
+  }
+
+  @include lg {
+    padding-block: 7rem;
+    scroll-margin-top: 6rem;
+  }
+}
+
+.container {
+  @include container;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  border-bottom: 1px solid rgba($gold, 0.1);
+  padding-bottom: 2.5rem;
+
+  @include lg {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.eyebrowRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.eyebrowLine {
+  width: 2.5rem;
+  height: 1px;
+  background-color: rgba($gold, 0.6);
+}
+
+.eyebrowText {
+  @include eyebrow(0.625rem, 0.3em);
+  color: $gold-light;
+}
+
+.title {
+  max-width: 48rem;
+  margin-top: 1.25rem;
+  text-wrap: balance;
+  font-family: $font-serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: $foreground;
+
+  @include sm {
+    font-size: 3rem;
+  }
+
+  @include lg {
+    font-size: 3.75rem;
+  }
+}
+
+.titleEm {
+  font-weight: 300;
+  font-style: italic;
+  color: $gold-light;
+}
+
+.description {
+  max-width: 24rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 2rem;
+
+  @include sm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin-top: 2.5rem;
+  }
+
+  @include lg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem;
+  }
+
+  @include xl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2.5rem;
+  border: 1px dashed rgba($gold, 0.2);
+  padding: 5rem 1.5rem;
+  text-align: center;
+}
+
+.emptyIcon {
+  color: rgba($gold, 0.7);
+}
+
+.emptyTitle {
+  margin-top: 1.25rem;
+  font-family: $font-serif;
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: $foreground;
+}
+
+.emptyText {
+  max-width: 28rem;
+  margin-top: 0.5rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.emptyAction {
+  margin-top: 1.75rem;
+}

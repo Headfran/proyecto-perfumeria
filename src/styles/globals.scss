@@ -1,45 +1,171 @@
-:root {
-  --background: #fafafa;
-  --foreground: #ffffff;
-  --text-primary: #000000;
-  --text-secondary: #666666;
-}
+// ==========================================================================
+// AURUM · Estilos base globales
+// --------------------------------------------------------------------------
+// Solo reset, tipografía base, accesibilidad y fondo del documento.
+// Los componentes viven en sus archivos *.module.scss.
+// ==========================================================================
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #000000;
-    --foreground: #0a0a0a;
-    --text-primary: #ededed;
-    --text-secondary: #999999;
-  }
+:root {
+  color-scheme: dark;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
-  max-width: 100vw;
   min-height: 100vh;
-  overflow-x: hidden;
-}
-
-body {
-  display: flex;
-  flex-direction: column;
+  margin: 0;
+  overflow-x: clip;
+  background-color: $background;
+  color: $foreground;
   font-family: $font-sans;
-  color: var(--text-primary);
-  background-color: var(--background);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+p,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+input,
+textarea,
+select {
+  color: inherit;
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+::selection {
+  background-color: $gold;
+  color: $obsidian;
+}
+
+:focus-visible {
+  outline: 1.5px solid $gold;
+  outline-offset: 4px;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: $foreground;
+  box-shadow: 0 0 0 1000px $surface-raised inset;
+  transition: background-color 9999s ease-out;
+  caret-color: $foreground;
+}
+
+dialog {
+  color: $foreground;
+}
+
+dialog::backdrop {
+  background-color: rgba(5, 5, 5, 0.84);
+  backdrop-filter: blur(8px);
+  animation: backdrop-in 320ms ease-out both;
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: $obsidian;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid $obsidian;
+    border-radius: $radius-pill;
+    background: rgba($gold, 0.28);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba($gold, 0.48);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

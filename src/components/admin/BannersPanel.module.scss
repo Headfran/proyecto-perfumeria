@@ -1,0 +1,221 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+
+  @include sm {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.eyebrowLabel {
+  @include eyebrow(0.625rem, 0.3em);
+  color: $gold-light;
+}
+
+.title {
+  margin-top: 1rem;
+  font-family: $font-serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 0.95;
+  color: $foreground;
+
+  @include sm {
+    font-size: 3rem;
+  }
+}
+
+.description {
+  margin-top: 0.75rem;
+  max-width: 42rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.newButton {
+  align-self: flex-start;
+
+  @include sm {
+    align-self: auto;
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2rem;
+  border: 1px dashed rgba($gold, 0.2);
+  padding: 5rem 1.5rem;
+  text-align: center;
+}
+
+.emptyIconWrap {
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba($gold, 0.2);
+  border-radius: $radius-pill;
+  background-color: rgba($gold, 0.04);
+  color: $gold-light;
+}
+
+.emptyTitle {
+  margin-top: 1.25rem;
+  font-family: $font-serif;
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: $foreground;
+}
+
+.emptyText {
+  max-width: 28rem;
+  margin-top: 0.5rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.emptyAction {
+  margin-top: 1.75rem;
+}
+
+.list {
+  margin-top: 1.75rem;
+}
+
+.item {
+  display: grid;
+  gap: 1.25rem;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: rgba($surface, 0.6);
+  padding: 1rem;
+  transition: border-color $transition-base;
+
+  & + & {
+    margin-top: 1rem;
+  }
+
+  &:hover {
+    border-color: rgba($gold, 0.25);
+  }
+
+  @include sm {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: center;
+    padding: 1.25rem;
+  }
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background-color: $surface-raised;
+}
+
+.thumbBadge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  border: 1px solid rgba($gold, 0.25);
+  background-color: rgba(0, 0, 0, 0.6);
+  padding: 0.25rem 0.5rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  color: $gold-light;
+  backdrop-filter: blur(4px);
+}
+
+.content {
+  min-width: 0;
+}
+
+.itemHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.itemTitleBlock {
+  min-width: 0;
+}
+
+.itemLabel {
+  @include eyebrow(0.5625rem, 0.3em);
+  color: rgba($muted, 0.7);
+}
+
+.itemTitle {
+  margin-top: 0.5rem;
+  text-wrap: balance;
+  font-family: $font-serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: $foreground;
+
+  @include sm {
+    font-size: 1.875rem;
+  }
+}
+
+.itemActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.actionDivider {
+  width: 1px;
+  height: 1.25rem;
+  margin-inline: 0.25rem;
+  background-color: rgba($gold, 0.1);
+}
+
+.itemDescription {
+  display: -webkit-box;
+  max-width: 42rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.itemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1rem;
+  margin-top: 1rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  color: rgba($muted, 0.7);
+}
+
+.metaValue {
+  color: rgba($foreground, 0.75);
+}
+
+.metaValueLink {
+  word-break: break-all;
+}

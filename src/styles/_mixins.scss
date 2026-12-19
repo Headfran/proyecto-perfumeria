@@ -1,17 +1,146 @@
 @use "variables" as *;
 
+// Breakpoints (mobile-first)
 @mixin mobile {
-  @media (max-width: #{$bp-mobile}) {
+  @media (max-width: #{$bp-mobile - 0.02px}) {
     @content;
   }
 }
 
-@mixin flex-center($direction: row, $gap: 0) {
-  display: flex;
-  flex-direction: $direction;
-  align-items: center;
-  justify-content: center;
-  @if $gap != 0 {
-    gap: $gap;
+@mixin sm {
+  @media (min-width: $bp-mobile) {
+    @content;
   }
+}
+
+@mixin md {
+  @media (min-width: $bp-tablet) {
+    @content;
+  }
+}
+
+@mixin lg {
+  @media (min-width: $bp-desktop) {
+    @content;
+  }
+}
+
+@mixin xl {
+  @media (min-width: $bp-wide) {
+    @content;
+  }
+}
+
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}
+
+// Contenedor editorial
+@mixin container {
+  width: 100%;
+  max-width: $container-max;
+  margin-inline: auto;
+  padding-inline: $container-padding-mobile;
+
+  @include sm {
+    padding-inline: $container-padding-tablet;
+  }
+
+  @include lg {
+    padding-inline: $container-padding-desktop;
+  }
+}
+
+// Accesibilidad
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Etiqueta editorial en versalitas
+@mixin eyebrow($size: 0.6875rem, $tracking: 0.3em) {
+  font-family: $font-sans;
+  font-size: $size;
+  font-weight: 500;
+  letter-spacing: $tracking;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+// Marca y acentos en degradado dorado
+@mixin gold-text {
+  background-image: linear-gradient(
+    105deg,
+    $gold-light 0%,
+    $gold 42%,
+    $gold-dark 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+// Foco visible coherente
+@mixin focus-ring($offset: 4px) {
+  &:focus-visible {
+    outline: 1.5px solid $gold;
+    outline-offset: $offset;
+  }
+}
+
+// Reset de botón
+@mixin button-reset {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+// Fondo cálido para secciones oscuras
+@mixin ambient-gold {
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgba($gold, 0.12), transparent 62%),
+    radial-gradient(42rem 26rem at -10% 100%, rgba($gold, 0.07), transparent 65%);
+}
+
+// Línea fina decorativa
+@mixin gold-rule {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgba($gold, 0.65),
+    transparent
+  );
+}
+
+// Oculta la barra de scroll manteniendo el desplazamiento
+@mixin no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// Animación de entrada reutilizable. Cada módulo define sus propios keyframes
+// locales para que CSS Modules no los colisione.
+@mixin fade-up($duration: 700ms, $delay: 0ms) {
+  animation: fade-up $duration $ease-luxury $delay both;
+}
+
+@mixin fade-in($duration: 400ms) {
+  animation: fade-in $duration ease-out both;
 }

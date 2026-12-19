@@ -1,0 +1,47 @@
+.page {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  background-color: $background;
+}
+
+.main {
+  flex: 1;
+}
+
+.serviceStrip {
+  border-bottom: 1px solid rgba($gold, 0.1);
+  background-color: rgba($surface, 0.3);
+}
+
+.serviceInner {
+  @include container;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+  padding-block: 1rem;
+
+  @include sm {
+    justify-content: space-between;
+  }
+}
+
+.serviceItem {
+  @include eyebrow(0.5625rem, 0.26em);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: $muted;
+}
+
+.serviceDiamond {
+  display: none;
+  flex-shrink: 0;
+  color: rgba($gold, 0.4);
+
+  @include sm {
+    display: inline-block;
+  }
+}

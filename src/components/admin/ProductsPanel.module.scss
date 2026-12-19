@@ -1,0 +1,430 @@
+.srOnly {
+  @include visually-hidden;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+
+  @include sm {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.eyebrowLabel {
+  @include eyebrow(0.625rem, 0.3em);
+  color: $gold-light;
+}
+
+.title {
+  margin-top: 1rem;
+  font-family: $font-serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 0.95;
+  color: $foreground;
+
+  @include sm {
+    font-size: 3rem;
+  }
+}
+
+.description {
+  margin-top: 0.75rem;
+  max-width: 42rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.newButton {
+  flex-shrink: 0;
+  align-self: flex-start;
+
+  @include sm {
+    align-self: auto;
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2rem;
+  border: 1px dashed rgba($gold, 0.2);
+  padding: 5rem 1.5rem;
+  text-align: center;
+}
+
+.emptyIconWrap {
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba($gold, 0.2);
+  border-radius: $radius-pill;
+  background-color: rgba($gold, 0.04);
+  color: $gold-light;
+}
+
+.emptyTitle {
+  margin-top: 1.25rem;
+  font-family: $font-serif;
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: $foreground;
+}
+
+.emptyText {
+  max-width: 28rem;
+  margin-top: 0.5rem;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.emptyAction {
+  margin-top: 1.75rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+
+  @include sm {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.searchBox {
+  position: relative;
+  width: 100%;
+
+  @include sm {
+    max-width: 24rem;
+  }
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  color: $muted;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.searchInput {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 2.25rem 0 2.25rem;
+  border: 1px solid rgba($gold, 0.15);
+  border-radius: $radius-sm;
+  background-color: rgba($background, 0.4);
+  color: $foreground;
+  font-family: $font-sans;
+  font-size: 0.875rem;
+  transition:
+    border-color $transition-base,
+    background-color $transition-base;
+
+  &::placeholder {
+    color: rgba($muted, 0.5);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: rgba($gold, 0.45);
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.clearSearch {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: $radius-pill;
+  color: $muted;
+  transform: translateY(-50%);
+  transition: color $transition-base;
+
+  &:hover {
+    color: $gold-light;
+  }
+}
+
+.count {
+  @include eyebrow(0.625rem, 0.18em);
+  color: rgba($muted, 0.7);
+}
+
+.noResults {
+  @extend .empty;
+  margin-top: 1.5rem;
+  padding-block: 4rem;
+}
+
+.tableWrap {
+  margin-top: 1.5rem;
+  overflow: hidden;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: rgba($surface, 0.6);
+}
+
+.desktopTable {
+  display: none;
+
+  @include md {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.thead {
+  border-bottom: 1px solid rgba($gold, 0.1);
+  background-color: rgba($background, 0.4);
+}
+
+.th {
+  padding: 0.875rem 1.25rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: rgba($muted, 0.7);
+}
+
+.thActions {
+  text-align: right;
+}
+
+.tbody {
+  tr {
+    border-bottom: 1px solid rgba($gold, 0.1);
+    transition: background-color $transition-base;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &:hover {
+      background-color: rgba($gold, 0.025);
+    }
+  }
+}
+
+.td {
+  padding: 1rem 1.25rem;
+  vertical-align: top;
+}
+
+.productCell {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.thumb {
+  position: relative;
+  width: 3rem;
+  height: 4rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: $surface-raised;
+}
+
+.productInfo {
+  min-width: 0;
+}
+
+.productBrand {
+  @include eyebrow(0.5625rem, 0.18em);
+  color: $muted;
+}
+
+.productName {
+  margin-top: 0.25rem;
+  font-family: $font-serif;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  color: $foreground;
+}
+
+.productMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  color: rgba($muted, 0.7);
+}
+
+.metaDot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background-color: rgba($gold, 0.35);
+}
+
+.categoryBadge {
+  display: inline-flex;
+  border: 1px solid rgba($gold, 0.15);
+  background-color: rgba($background, 0.3);
+  padding: 0.25rem 0.625rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $gold-light;
+}
+
+.price {
+  font-family: $font-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: $gold-light;
+}
+
+.priceBs {
+  margin-top: 0.375rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  color: $muted;
+}
+
+.stockBadge {
+  display: inline-flex;
+  border: 1px solid;
+  padding: 0.25rem 0.625rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.stockOut {
+  border-color: rgba($color-danger, 0.25);
+  background-color: rgba(239, 68, 68, 0.05);
+  color: $color-danger;
+}
+
+.stockLow {
+  border-color: rgba($gold, 0.2);
+  background-color: rgba($gold, 0.05);
+  color: $gold-light;
+}
+
+.stockRegular {
+  border-color: rgba($gold, 0.1);
+  background-color: rgba($background, 0.3);
+  color: $muted;
+}
+
+.actionsCell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.mobileList {
+  @include md {
+    display: none;
+  }
+
+  li {
+    border-bottom: 1px solid rgba($gold, 0.1);
+    padding: 1rem;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+.mobileTop {
+  display: flex;
+  gap: 1rem;
+}
+
+.mobileThumb {
+  position: relative;
+  width: 5rem;
+  height: 7rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: $surface-raised;
+}
+
+.mobileContent {
+  min-width: 0;
+  flex: 1;
+}
+
+.mobileBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.mobilePrice {
+  margin-top: 0.75rem;
+  font-family: $font-serif;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: $gold-light;
+
+  span {
+    margin-left: 0.5rem;
+    font-family: $font-sans;
+    font-size: 0.625rem;
+    color: $muted;
+  }
+}
+
+.mobileActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  border-top: 1px solid rgba($gold, 0.1);
+  padding-top: 1rem;
+}

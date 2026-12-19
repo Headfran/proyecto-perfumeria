@@ -1,188 +1,139 @@
-# Proyecto Perfumería
+# AURUM · Perfumería de autor
 
-Aplicación web desarrollada con **Next.js (App Router)**, **TypeScript** y **Sass (SCSS Modules)**.
+Catálogo de perfumería de alta gama con estética **negro y dorado**. Incluye tienda pública, carrito con pedido por WhatsApp, login simulado y panel administrativo para gestionar tasa de cambio, productos y banners.
 
----
+> Proyecto de demostración: todo el estado vive en el cliente y se persiste en `localStorage`. No hay backend real todavía.
 
-## Requisitos previos
+## Stack
 
-* **Node.js** (v20 o superior)
-* **pnpm** (gestor de paquetes del proyecto — **no usar `npm` ni `yarn`** para evitar conflictos con `pnpm-lock.yaml`).
-
-Si no tienes `pnpm` instalado, actívalo en tu terminal con:
-
-```bash
-corepack enable pnpm
-```
-
----
+* **Next.js 16** (App Router) + **React 19** + **TypeScript**
+* **Sass / SCSS Modules** para todo el diseño. **No se usa Tailwind CSS.**
+* **lucide-react** como única librería de iconos.
+* **pnpm** como gestor de paquetes.
+* Build estático (`output: "export"`) listo para **Cloudflare Pages**.
 
 ## Primeros pasos
 
-1. **Clonar el repositorio e instalar dependencias:**
+Requisitos: Node.js 20.9+ y pnpm.
 
 ```bash
-git clone git@github.com:Headfran/proyecto-perfumeria.git
-cd proyecto-perfumeria
 pnpm install
-```
-
-*(Si aún no tienes configurada una llave SSH en tu PC con GitHub, puedes clonarlo temporalmente por HTTPS con `git clone [https://github.com/Headfran/proyecto-perfumeria.git](https://github.com/Headfran/proyecto-perfumeria.git)`).*
-
-1. **Configurar variables de entorno (si aplica):**
-   Crea un archivo `.env.local` en la raíz del proyecto con las claves necesarias. Este archivo está ignorado por Git.
-
-2. **Levantar el servidor de desarrollo:**
-
-```bash
 pnpm dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000) en tu navegador. Los cambios se reflejan automáticamente al guardar.
+Abre [http://localhost:3000](http://localhost:3000).
 
----
+```bash
+pnpm lint
+pnpm build      # genera la carpeta out/
+```
 
-## Estructura de carpetas
+## Rutas
+
+| Ruta | Descripción |
+| :--- | :--- |
+| `/` | Tienda: hero con banners administrables, catálogo con buscador/filtros/orden y bolsa lateral. |
+| `/admin/login` | Acceso privado de demostración. |
+| `/admin` | Panel protegido en cliente: configuración, productos y banners. |
+
+### Acceso de demostración
 
 ```text
-proyecto-perfumeria/
-├── public/                 # Archivos estáticos servidos desde la raíz "/" (logos, favicons, imágenes públicas)
-├── src/
-│   ├── actions/            # Server Actions ("use server") para formularios, mutaciones y lógica de servidor
-│   ├── app/                # Rutas, layouts y páginas (Next.js App Router)
-│   ├── assets/             # Imágenes importadas directamente en código (import img from "@/assets/...")
-│   ├── components/
-│   │   ├── ui/             # Componentes base reutilizables (botones, inputs, tarjetas, modales)
-│   │   └── features/       # Componentes complejos o interactivos ("use client") por funcionalidad
-│   ├── lib/                # Funciones auxiliares, clientes externos y utilidades
-│   ├── schemas/            # Esquemas de validación (Zod) compartidos entre cliente y servidor
-│   ├── styles/             # Configuración global de Sass
-│   │   ├── _variables.scss # Variables globales ($font-sans, breakpoints, radios, etc.)
-│   │   ├── _mixins.scss    # Mixins reutilizables (@include mobile, @include flex-center, etc.)
-│   │   └── globals.scss    # Reset y estilos base globales
-│   └── types/              # Interfaces y tipos globales de TypeScript
-└── next.config.ts          # Configuración de Next.js y Sass
+Correo: admin@aurum.com
+Contraseña: Aurum2026
 ```
 
----
+Credenciales definidas en `src/data/mock.ts`. La sesión también se guarda en el navegador; es solo una simulación de autenticación.
 
-## Convenciones de desarrollo
+## Funcionalidades
 
-### 1. Cómo crear nuevas páginas (App Router)
+### Tienda
 
-Las rutas se definen por carpetas dentro de `src/app/`. Cada ruta pública requiere un archivo `page.tsx`:
+* **Hero/carrusel** con tres banners de ejemplo, autoplay de 5 segundos, pausa al hacer hover, pausa con foco de teclado, controles manuales y respeto por `prefers-reduced-motion`.
+* **Buscador en tiempo real** compartido entre header y catálogo. Coincide por **nombre, marca, familia olfativa o notas** (salida, corazón y fondo), sin distinguir mayúsculas ni tildes.
+* **Filtros por categoría**: Todos, Dama, Caballero, Unisex y Árabes. En móvil se desplazan horizontalmente.
+* **Ordenamiento**: Destacados, Menor precio, Mayor precio y Nombre (A-Z).
+* **Contador** de resultados y botón **Limpiar filtros** (con icono Lucide) que solo aparece cuando hay búsqueda o categoría activa.
+* **Estado vacío** con icono `SearchX` y botón para restablecer filtros.
+* **Tarjetas de producto**, modal de detalle con pirámide olfativa, selector de cantidad, stock y precios duales (moneda base + Bs).
+* **Bolsa lateral** con control de cantidades, subtotal en moneda base, total estimado en Bs, datos opcionales del cliente y enlace de WhatsApp con el pedido formateado.
+* **Pie de página** con enlaces sociales configurables y acceso discreto al panel.
 
-* **Ruta simple (`/catalogo`):** crea `src/app/catalogo/page.tsx`.
-* **Ruta dinámica (`/catalogo/[slug]`):** crea `src/app/catalogo/[slug]/page.tsx`.
-* **Agrupación sin afectar la URL:** usa paréntesis, por ejemplo `src/app/(tienda)/ofertas/page.tsx` responde en `/ofertas`.
+La lógica de catálogo está separada en:
 
-> **Importante:** Por defecto, todos los archivos `page.tsx` son **Server Components** (se ejecutan en el servidor). Mantén la obtención de datos ahí siempre que sea posible.
+* `src/components/CatalogFilters/useCatalogFilters.ts`: estado, búsqueda, filtros, orden y contadores mediante `useMemo`, leyendo directamente de `StoreContext`.
+* `src/components/CatalogFilters/CatalogFilters.tsx`: buscador, pills, selector de orden, contador y botón de limpiar.
+* `src/lib/catalog.ts`: coincidencia de búsqueda y ordenamiento puro.
+* `src/components/features/Catalog.tsx`: integración con las tarjetas, el modal y el estado vacío.
 
----
+### Panel administrativo
 
-### 2. Cómo crear componentes (`ui/` vs `features/`)
+* **Configuración**: moneda base (USD/EUR), tasa del día en Bs, WhatsApp del negocio y enlaces de Instagram/TikTok. Al guardar, los precios en Bs del catálogo y de la bolsa se recalculan al instante.
+* **Productos**: búsqueda, creación, edición y eliminación. Incluye stock, notas, descripción, precio y carga de imagen con vista previa.
+* **Banners**: creación, edición, eliminación y reordenamiento del carrusel. Incluye carga de imagen con vista previa.
+* Los cambios se reflejan de inmediato en la tienda durante la sesión y se conservan al recargar mediante `localStorage` (clave `aurum-perfumeria-demo-v1`).
 
-* **Componentes base (`src/components/ui/`):** Elementos visuales genéricos y reutilizables (ej. `Button.tsx`, `ProductCard.tsx`).
-* **Componentes por módulo o interactivos (`src/components/features/`):** Componentes ligados a una sección específica (ej. `CartDrawer.tsx`, `PerfumeFilter.tsx`).
-* **Interactividad en el navegador:** Si el componente usa hooks de React (`useState`, `useEffect`) o eventos (`onClick`, `onChange`), agrega la directiva `"use client";` en la **primera línea** del archivo.
+Las imágenes subidas se comprimen en el cliente (WebP con fallback a JPEG) y se guardan como data URL para que sobrevivan a una recarga en modo demo. En los handlers de guardado hay comentarios `TODO` para sustituir esto por una Server Action y Cloudflare R2.
 
----
+## Arquitectura
 
-### 3. Cómo trabajar los estilos (Sass / SCSS Modules)
-
-No usamos Tailwind ni archivos `.css` sueltos. Todo componente o página lleva su propio módulo de estilos encapsulado con extensión `.module.scss`:
-
-1. Crea el archivo junto al componente o página:
-   * `src/components/ui/Button.tsx`
-   * `src/components/ui/Button.module.scss`
-2. Impórtalo en el `.tsx`:
-
-   ```tsx
-   import styles from "./Button.module.scss";
-
-   export function Button() {
-     return <button className={styles.button}>Comprar</button>;
-   }
-   ```
-
-3. **Variables y mixins automáticos:** Gracias a `next.config.ts`, todo lo definido en `src/styles/_variables.scss` y `src/styles/_mixins.scss` está disponible automáticamente en cualquier archivo `.module.scss` **sin necesidad de escribir `@use` arriba**:
-
-```scss
-.card {
-  @include flex-center(column, 12px);
-  font-family: $font-sans;
-  border-radius: $radius-md;
-
-  @include mobile {
-    padding: 16px;
-  }
-}
+```text
+src/
+├── app/
+│   ├── layout.tsx              # Fuentes, metadata, providers globales
+│   ├── page.tsx                # Portada
+│   ├── icon.svg                # Favicon
+│   └── admin/
+│       ├── layout.tsx          # noindex para el panel
+│       ├── page.tsx            # Panel administrativo
+│       └── login/page.tsx      # Login de demostración
+├── components/
+│   ├── admin/                  # Login, dashboard, formularios y paneles CRUD
+│   ├── CatalogFilters/         # Buscador + filtros + hook de catálogo
+│   ├── features/               # Header, hero, catálogo, tarjetas, bolsa, footer
+│   └── ui/                     # Botones, diálogos, toast, inputs, logo, imagen
+├── context/StoreContext.tsx    # Productos, banners, carrito, tasa, sesión y persistencia
+├── data/mock.ts                # 8 perfumes y 3 banners de prueba
+├── lib/                        # Moneda, WhatsApp, búsqueda/orden, imágenes, enlaces, storage
+├── styles/                     # Variables, mixins y estilos globales de Sass
+└── types/                      # Product, Banner, CartItem, StoreSettings, etc.
 ```
 
----
+## Sistema de diseño y estilos
 
-### 4. Server Actions (`src/actions/`)
+* Toda la estética de componentes vive en archivos `*.module.scss`.
+* La paleta, tipografías, breakpoints, radios, transiciones y sombras se editan en `src/styles/_variables.scss`.
+* Los mixins reutilizables se editan en `src/styles/_mixins.scss` (`container`, `eyebrow`, `gold-text`, `focus-ring`, `ambient-gold`, `no-scrollbar`, etc.).
+* `src/styles/globals.scss` contiene únicamente reset, base tipográfica, accesibilidad y estilos del documento/backdrop.
+* Gracias a `next.config.ts`, las variables y mixins están disponibles automáticamente en cualquier `.scss` sin escribir `@use`.
+* Fuentes con `next/font/google`: **Cormorant Garamond** (títulos y precios) e **Inter** (interfaz).
 
-Para procesar formularios o ejecutar lógica segura en el servidor sin crear endpoints REST manuales:
+### Iconografía
 
-1. Crea un archivo en `src/actions/` (ej. `src/actions/pedido.actions.ts`) con `"use server";` al inicio.
-2. Exporta funciones `async` tipadas con TypeScript y valídalas con los esquemas de `src/schemas/`.
-3. Invócalas desde un formulario o componente `"use client"`.
+Todos los iconos de la interfaz son componentes de `lucide-react` con trazo fino. No se usan emojis ni caracteres como iconos; los puntos separadores, líneas y ornamentos son elementos CSS o iconos vectoriales.
 
----
+La versión instalada de `lucide-react` no incluye glifos de marca de Instagram, TikTok ni WhatsApp. Para respetar la regla de usar exclusivamente Lucide, los enlaces sociales usan `Camera`, `Music2` y `MessageCircle`, cada uno con su etiqueta accesible.
 
-## Flujo de trabajo con Git
+## Cloudflare Pages
 
-Para evitar conflictos al trabajar en equipo, sigue siempre este orden:
+El proyecto ya está preparado como sitio estático:
 
-### Antes de empezar a programar (traer últimos cambios)
+* `next.config.ts` tiene `output: "export"`, `trailingSlash: true` e `images.unoptimized: true`.
+* `pnpm build` genera `out/`.
+* En Cloudflare Pages crea un proyecto con:
+  * **Build command**: `pnpm build`
+  * **Build output directory**: `out`
+  * **Node.js**: 20.9 o superior (recomendado 22).
 
-```bash
-git checkout main
-git pull origin main
-```
+Para integrar Server Actions y una sesión real en el futuro será necesario dejar de exportar estáticamente y usar el adaptador de Cloudflare para Next.js (Workers/OpenNext). Los puntos de integración ya están marcados con `TODO` en el código.
 
-### Crear una rama para tu tarea o vista
+## Variables de entorno
 
-No trabajes directamente sobre `main`. Crea una rama descriptiva:
+* `NEXT_PUBLIC_SITE_URL` — URL pública para metadata/Open Graph (opcional; por defecto se usa el placeholder de `layout.tsx`).
 
-```bash
-git checkout -b feat/nombre-de-la-tarea
-# Ejemplo: git checkout -b feat/catalogo-perfumes
-```
+## Créditos de imágenes de demostración
 
-### Guardar y subir tus avances
+Las marcas, envases y fotografías son propiedad de sus titulares y se usan como referencia visual del prototipo. Sustitúyelos por material propio con derechos de uso antes de publicar.
 
-1. Revisa qué archivos modificaste:
-
-   ```bash
-   git status
-   ```
-
-2. Agrega los cambios y crea un commit claro:
-
-   ```bash
-   git add .
-   git commit -m "feat: agrega vista inicial del catálogo"
-   ```
-
-   *(Prefijos recomendados: `feat:` nueva funcionalidad, `fix:` corrección de error, `style:` cambios visuales/Sass, `refactor:` mejora interna de código).*
-3. Sube tu rama a GitHub:
-
-   ```bash
-   git push -u origin feat/nombre-de-la-tarea
-   ```
-
-4. Entra al repositorio en GitHub y abre un **Pull Request** hacia `main` para revisar e integrar los cambios.
-
----
-
-## Comandos útiles
-
-| Comando | Descripción |
-| :--- | :--- |
-| `pnpm dev` | Inicia el entorno de desarrollo local |
-| `pnpm build` | Compila la aplicación para producción |
-| `pnpm start` | Ejecuta la versión compilada de producción |
-| `pnpm lint` | Revisa errores de código y estilo con ESLint |
-| `pnpm add <paquete>` | Instala una nueva dependencia |
+* Unsplash: [Chanel N°5](https://images.unsplash.com/photo-1541643600914-78b084683601), [Black Opium](https://images.unsplash.com/photo-1600612253971-422e7f7faeb6), [Bleu de Chanel](https://images.unsplash.com/photo-1523293182086-7651a899d37f), [Versace Eros](https://images.unsplash.com/photo-1587017539504-67cfbddac569), [perfume dorado](https://images.unsplash.com/photo-1588405748880-12d1d2a59f75) y [bodegón de perfumes](https://images.unsplash.com/photo-1615634260167-c8cdede054de).
+* Pexels: [Honeymoon (Anis Salmani)](https://www.pexels.com/photo/a-bottle-of-perfume-11711807/), [Oud Mood (McFollis)](https://www.pexels.com/photo/38721545/) y [Turath (Nawf Al Maqbali)](https://www.pexels.com/photo/17155333/).

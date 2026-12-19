@@ -1,0 +1,87 @@
+.dialog {
+  position: fixed;
+  z-index: $z-dialog;
+  margin: 0;
+  border: 1px solid rgba($gold, 0.25);
+  background-color: $surface;
+  padding: 0;
+  color: $foreground;
+  box-shadow: $shadow-modal;
+  outline: none;
+}
+
+.modal {
+  inset: 0;
+  width: calc(100% - 2rem);
+  max-height: 92dvh;
+  margin: auto;
+  overflow-y: auto;
+  animation: modal-in 380ms $ease-luxury both;
+}
+
+.drawer {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  animation: drawer-in 420ms $ease-luxury both;
+}
+
+.modal.sm {
+  max-width: 28rem;
+}
+
+.modal.md {
+  max-width: 42rem;
+}
+
+.modal.lg {
+  max-width: 56rem;
+}
+
+.modal.xl {
+  max-width: 72rem;
+}
+
+.drawer.sm {
+  max-width: 24rem;
+}
+
+.drawer.md {
+  max-width: 28rem;
+}
+
+.drawer.lg {
+  max-width: 42rem;
+}
+
+.drawer.xl {
+  max-width: 56rem;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
