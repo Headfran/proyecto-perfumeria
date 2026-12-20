@@ -6,7 +6,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import { ImagePlus, Loader2 } from "lucide-react";
+import { ArrowRight, CircleCheck, ImagePlus, Loader2 } from "lucide-react";
 import uploadStyles from "@/components/admin/ImageUploadField.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -15,12 +15,19 @@ import {
   formHintClasses,
   formLabelClasses,
 } from "@/components/ui/formStyles";
-import { fileToOptimizedDataUrl } from "@/lib/image";
+import {
+  compressBannerImage,
+  compressProductImage,
+  type CompressedImage,
+} from "@/lib/imageCompression";
+import { formatImageSize } from "@/lib/imageRules";
 import { cn } from "@/lib/utils";
 
 interface ImageUploadFieldProps {
   value: string;
   onChange: (value: string) => void;
+  /** Recibe el archivo WebP optimizado (o null al quitarlo) para subirlo al guardar. */
+  onFileChange?: (file: File | null) => void;
   variant?: "product" | "banner";
   label?: string;
   hint?: string;
@@ -29,11 +36,34 @@ interface ImageUploadFieldProps {
 }
 
 const DEFAULT_HINT =
-  "JPG, PNG o WebP. Máximo 8 MB. La imagen se optimiza antes de guardarse en este navegador.";
+  "JPG, PNG o WebP. Se optimiza a WebP (< 1 MB) antes de guardarse en este navegador.";
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+        return;
+      }
+
+      reject(new Error("No se pudo leer la imagen optimizada."));
+    };
+
+    reader.onerror = () =>
+      reject(
+        reader.error ?? new Error("No se pudo leer la imagen optimizada."),
+      );
+
+    reader.readAsDataURL(file);
+  });
+}
 
 export function ImageUploadField({
   value,
   onChange,
+  onFileChange,
   variant = "product",
   label = "Imagen",
   hint = DEFAULT_HINT,
@@ -44,6 +74,7 @@ export function ImageUploadField({
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [compression, setCompression] = useState<CompressedImage | null>(null);
 
   const handleFile = async (file: File) => {
     setLocalError(null);
@@ -51,12 +82,16 @@ export function ImageUploadField({
     onProcessingChange?.(true);
 
     try {
-      const dataUrl = await fileToOptimizedDataUrl(
-        file,
+      // Obligatorio: toda foto se redimensiona y convierte a WebP (< 1 MB)
+      // antes de guardarla o enviarla al servidor.
+      const compressed =
         variant === "banner"
-          ? { maxWidth: 1800, maxHeight: 1200, quality: 0.8 }
-          : { maxWidth: 1200, maxHeight: 1500, quality: 0.8 },
-      );
+          ? await compressBannerImage(file)
+          : await compressProductImage(file);
+      const dataUrl = await readAsDataUrl(compressed.file);
+
+      setCompression(compressed);
+      onFileChange?.(compressed.file);
       onChange(dataUrl);
     } catch (error) {
       setLocalError(
@@ -68,6 +103,13 @@ export function ImageUploadField({
       setIsProcessing(false);
       onProcessingChange?.(false);
     }
+  };
+
+  const handleRemove = () => {
+    setLocalError(null);
+    setCompression(null);
+    onFileChange?.(null);
+    onChange("");
   };
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -114,6 +156,12 @@ export function ImageUploadField({
     : hint
       ? `${inputId}-hint`
       : undefined;
+  const savingsPercent =
+    compression && compression.originalSize > 0
+      ? Math.round(
+          (1 - compression.optimizedSize / compression.originalSize) * 100,
+        )
+      : 0;
 
   return (
     <div>
@@ -166,7 +214,7 @@ export function ImageUploadField({
                     className={uploadStyles.spin}
                   />
                   <span className={uploadStyles.processingText}>
-                    Procesando
+                    Optimizando
                   </span>
                 </div>
               ) : null}
@@ -188,13 +236,69 @@ export function ImageUploadField({
               </label>
               <button
                 type="button"
-                onClick={() => onChange("")}
+                onClick={handleRemove}
                 disabled={isProcessing}
                 className={buttonClasses("ghost", "sm")}
               >
                 Quitar
               </button>
             </div>
+
+            {compression && !isProcessing ? (
+              <div
+                className={uploadStyles.result}
+                role="status"
+                aria-live="polite"
+              >
+                <dl
+                  className={uploadStyles.sizeComparison}
+                  aria-label="Tamaño original y tamaño optimizado"
+                >
+                  <div className={uploadStyles.sizeItem}>
+                    <dt>Original</dt>
+                    <dd>{formatImageSize(compression.originalSize)}</dd>
+                  </div>
+                  <div aria-hidden="true" className={uploadStyles.sizeArrow}>
+                    <ArrowRight size={15} strokeWidth={1.6} />
+                  </div>
+                  <div
+                    className={cn(
+                      uploadStyles.sizeItem,
+                      uploadStyles.sizeItemOptimized,
+                    )}
+                  >
+                    <dt>Optimizada</dt>
+                    <dd>{formatImageSize(compression.optimizedSize)}</dd>
+                  </div>
+                  {savingsPercent > 0 ? (
+                    <span className={uploadStyles.savings}>
+                      −{savingsPercent}%
+                    </span>
+                  ) : null}
+                </dl>
+
+                <p className={uploadStyles.metaLine}>
+                  WebP · {compression.width} × {compression.height} px · calidad{" "}
+                  {Math.round(compression.quality * 100)}%
+                </p>
+                <p
+                  className={cn(
+                    uploadStyles.targetLine,
+                    !compression.meetsIdealTarget &&
+                      uploadStyles.targetLineMuted,
+                  )}
+                >
+                  <CircleCheck
+                    aria-hidden="true"
+                    size={13}
+                    strokeWidth={1.6}
+                  />
+                  {compression.meetsIdealTarget
+                    ? "Dentro del objetivo (≤ 600 KB)."
+                    : "Bajo el límite de 1 MB (objetivo ideal: ≤ 600 KB)."}
+                </p>
+              </div>
+            ) : null}
           </div>
         ) : (
           <label
@@ -223,10 +327,12 @@ export function ImageUploadField({
             </span>
             <span className={uploadStyles.dropTitle}>
               {isProcessing
-                ? "Procesando imagen..."
+                ? "Optimizando imagen..."
                 : "Haz clic o arrastra una imagen aquí"}
             </span>
-            <span className={uploadStyles.dropHint}>JPG, PNG o WebP</span>
+            <span className={uploadStyles.dropHint}>
+              JPG, PNG o WebP · salida WebP
+            </span>
           </label>
         )}
       </div>

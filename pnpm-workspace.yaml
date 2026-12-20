@@ -1,5 +1,7 @@
 allowBuilds:
   '@parcel/watcher': false
+  esbuild: true
+  workerd: true
 minimumReleaseAgeExclude:
   - '@next/env@16.5.2'
   - '@next/eslint-plugin-next@16.5.2'

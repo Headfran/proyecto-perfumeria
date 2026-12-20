@@ -1,15 +1,8 @@
 "use client";
 
-/**
- * Login de demostración.
- * Credenciales mock: admin@aurum.com / Aurum2026
- * TODO: Sustituir por autenticación real (sesión httpOnly + Server Action).
- */
-
-import { useEffect, useState, type FormEvent } from "react";
+import { useActionState, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,73 +13,26 @@ import {
   LockKeyhole,
   Mail,
 } from "lucide-react";
+import { loginAction } from "@/actions/auth";
 import loginStyles from "@/components/admin/AdminLogin.module.scss";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { formLabelClasses } from "@/components/ui/formStyles";
-import { useToast } from "@/components/ui/Toast";
-import { ADMIN_CREDENTIALS } from "@/data/mock";
-import { useStore } from "@/context/StoreContext";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import type { AdminLoginState } from "@/types";
+
+const INITIAL_LOGIN_STATE: AdminLoginState = { error: null };
 
 export function AdminLogin() {
-  const router = useRouter();
-  const { isAdmin, isHydrated, login } = useStore();
-  const { notify } = useToast();
-
+  const [state, formAction, isPending] = useActionState(
+    loginAction,
+    INITIAL_LOGIN_STATE,
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (isHydrated && isAdmin) {
-      router.replace("/admin");
-    }
-  }, [isAdmin, isHydrated, router]);
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError("");
-
-    if (!email.trim() || !password) {
-      setError("Ingresa tu correo y contraseña para continuar.");
-      return;
-    }
-
-    const success = login(email, password);
-
-    if (!success) {
-      setError(
-        "Correo o contraseña incorrectos. Revisa tus datos e inténtalo de nuevo.",
-      );
-      return;
-    }
-
-    notify("Sesión iniciada. Ya puedes gestionar tu tienda.", {
-      tone: "success",
-      title: "Acceso concedido",
-    });
-    router.replace("/admin");
-  };
-
-  if (isHydrated && isAdmin) {
-    return (
-      <main className={loginStyles.loading}>
-        <BrandLogo size="md" />
-        <p className={loginStyles.loadingText}>
-          <Loader2
-            aria-hidden="true"
-            size={16}
-            strokeWidth={1.6}
-            className={loginStyles.spin}
-          />
-          Redirigiendo al panel...
-        </p>
-      </main>
-    );
-  }
+  const error = state.error;
 
   const inputClassName = (extra?: string) =>
     cn(
@@ -174,11 +120,7 @@ export function AdminLogin() {
                 Ingresa con tus credenciales para gestionar la tienda.
               </p>
 
-              <form
-                onSubmit={handleSubmit}
-                noValidate
-                className={loginStyles.form}
-              >
+              <form action={formAction} noValidate className={loginStyles.form}>
                 <div>
                   <label htmlFor="login-email" className={formLabelClasses}>
                     Correo electrónico
@@ -192,13 +134,11 @@ export function AdminLogin() {
                     />
                     <input
                       id="login-email"
+                      name="email"
                       type="email"
                       autoComplete="email"
                       value={email}
-                      onChange={(event) => {
-                        setEmail(event.target.value);
-                        setError("");
-                      }}
+                      onChange={(event) => setEmail(event.target.value)}
                       placeholder="tu@correo.com"
                       required
                       aria-invalid={Boolean(error)}
@@ -221,13 +161,11 @@ export function AdminLogin() {
                     />
                     <input
                       id="login-password"
+                      name="password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       value={password}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        setError("");
-                      }}
+                      onChange={(event) => setPassword(event.target.value)}
                       placeholder="Tu contraseña"
                       required
                       aria-invalid={Boolean(error)}
@@ -271,36 +209,35 @@ export function AdminLogin() {
 
                 <button
                   type="submit"
+                  disabled={isPending}
                   className={buttonClasses(
                     "gold",
                     "lg",
                     loginStyles.submitButton,
                   )}
                 >
-                  Ingresar al panel
-                  <ArrowRight aria-hidden="true" size={16} strokeWidth={1.7} />
+                  {isPending ? (
+                    <>
+                      <Loader2
+                        aria-hidden="true"
+                        size={16}
+                        strokeWidth={1.6}
+                        className={loginStyles.spin}
+                      />
+                      Verificando...
+                    </>
+                  ) : (
+                    <>
+                      Ingresar al panel
+                      <ArrowRight
+                        aria-hidden="true"
+                        size={16}
+                        strokeWidth={1.7}
+                      />
+                    </>
+                  )}
                 </button>
               </form>
-
-              <div className={loginStyles.demoBox}>
-                <p className={loginStyles.demoEyebrow}>
-                  Acceso de demostración
-                </p>
-                <dl className={loginStyles.demoList}>
-                  <div className={loginStyles.demoRow}>
-                    <dt>Correo:</dt>
-                    <dd className={loginStyles.demoValue}>
-                      {ADMIN_CREDENTIALS.email}
-                    </dd>
-                  </div>
-                  <div className={loginStyles.demoRow}>
-                    <dt>Contraseña:</dt>
-                    <dd className={loginStyles.demoValue}>
-                      {ADMIN_CREDENTIALS.password}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
 
               <p className={loginStyles.restrictedNote}>
                 Acceso restringido. Solo para el equipo de {BRAND.name}.

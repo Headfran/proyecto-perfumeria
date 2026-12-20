@@ -1,139 +1,257 @@
-# AURUM · Perfumería de autor
+# PARFUMS · Perfumería de autor
 
-Catálogo de perfumería de alta gama con estética **negro y dorado**. Incluye tienda pública, carrito con pedido por WhatsApp, login simulado y panel administrativo para gestionar tasa de cambio, productos y banners.
+Catálogo de perfumería de alta gama con estética **negro y dorado**. Tienda pública, bolsa con pedido por WhatsApp y panel de administración con CRUD real para productos, banners, categorías, configuración y carga de imágenes en Cloudflare R2.
 
-> Proyecto de demostración: todo el estado vive en el cliente y se persiste en `localStorage`. No hay backend real todavía.
+El backend corre en **Cloudflare Workers** con **`@opennextjs/cloudflare`**, **PostgreSQL vía Hyperdrive**, **R2** y **Server Actions** autenticadas. Ya no es un export estático ni un demo con `localStorage`: únicamente la bolsa de compra se conserva en el navegador.
 
 ## Stack
 
 * **Next.js 16** (App Router) + **React 19** + **TypeScript**
 * **Sass / SCSS Modules** para todo el diseño. **No se usa Tailwind CSS.**
 * **lucide-react** como única librería de iconos.
+* **PostgreSQL** con `pg` (Hyperdrive en producción, `DATABASE_URL` en desarrollo).
+* **Cloudflare R2** con `aws4fetch` (sin `@aws-sdk/client-s3`).
+* **`jose`** para JWT de sesión y **`bcryptjs`** para las contraseñas.
+* **`@opennextjs/cloudflare`** + **Wrangler** para desplegar en Cloudflare Workers.
 * **pnpm** como gestor de paquetes.
-* Build estático (`output: "export"`) listo para **Cloudflare Pages**.
 
-## Primeros pasos
+## Requisitos
 
-Requisitos: Node.js 20.9+ y pnpm.
+* Node.js 20.9 o superior y pnpm.
+* PostgreSQL 13 o superior.
+* Para desplegar: cuenta de Cloudflare con Workers, R2 y Hyperdrive, y `wrangler` autenticado.
+
+## Puesta en marcha local
+
+### 1. Dependencias
 
 ```bash
 pnpm install
+```
+
+### 2. Base de datos
+
+Para una base nueva:
+
+```bash
+createdb parfums
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/schema.sql
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql  # datos demo opcionales
+```
+
+Si ya tenías la base creada con el esquema anterior (con `products.category TEXT`), aplica la migración de categorías —**haz una copia de seguridad antes**— y no ejecutes `schema.sql` de nuevo:
+
+```bash
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/001_categories.sql
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql  # opcional, idempotente
+```
+
+### 3. Variables de entorno
+
+Copia `.env.example` a `.env.local` y rellena los valores:
+
+```bash
+# PowerShell
+Copy-Item .env.example .env.local
+# bash
+cp .env.example .env.local
+```
+
+Como mínimo para desarrollo: `DATABASE_URL` y `AUTH_SECRET` (32 caracteres o más; por ejemplo `openssl rand -base64 32`). Para subir imágenes, rellena también las cinco variables `R2_*`.
+
+### 4. Crear el dueño del panel
+
+No existe registro público. El dueño se crea desde el CLI, que hashea la contraseña con bcrypt e inserta/actualiza la fila en `admin_users`:
+
+```bash
+pnpm create-admin -- --email dueno@mitienda.com --password "MiClaveSegura123"
+```
+
+Sin argumentos pide los datos por consola (la contraseña no se muestra). También acepta `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Usa `DATABASE_URL` con una conexión directa a PostgreSQL, no el binding de Hyperdrive.
+
+### 5. Arrancar
+
+```bash
 pnpm dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000).
+* Tienda pública: `http://localhost:3000`
+* Panel: `http://localhost:3000/admin` → redirige a `/admin/login` si no hay sesión.
 
-```bash
-pnpm lint
-pnpm build      # genera la carpeta out/
-```
+> La cookie de sesión se emite con `Secure`. Funciona en `localhost` (contexto seguro), pero si accedes por una IP por HTTP el navegador podría no guardarla; usa `localhost` o HTTPS.
 
-## Rutas
+## Scripts
 
-| Ruta | Descripción |
+| Comando | Qué hace |
 | :--- | :--- |
-| `/` | Tienda: hero con banners administrables, catálogo con buscador/filtros/orden y bolsa lateral. |
-| `/admin/login` | Acceso privado de demostración. |
-| `/admin` | Panel protegido en cliente: configuración, productos y banners. |
-
-### Acceso de demostración
-
-```text
-Correo: admin@aurum.com
-Contraseña: Aurum2026
-```
-
-Credenciales definidas en `src/data/mock.ts`. La sesión también se guarda en el navegador; es solo una simulación de autenticación.
-
-## Funcionalidades
-
-### Tienda
-
-* **Hero/carrusel** con tres banners de ejemplo, autoplay de 5 segundos, pausa al hacer hover, pausa con foco de teclado, controles manuales y respeto por `prefers-reduced-motion`.
-* **Buscador en tiempo real** compartido entre header y catálogo. Coincide por **nombre, marca, familia olfativa o notas** (salida, corazón y fondo), sin distinguir mayúsculas ni tildes.
-* **Filtros por categoría**: Todos, Dama, Caballero, Unisex y Árabes. En móvil se desplazan horizontalmente.
-* **Ordenamiento**: Destacados, Menor precio, Mayor precio y Nombre (A-Z).
-* **Contador** de resultados y botón **Limpiar filtros** (con icono Lucide) que solo aparece cuando hay búsqueda o categoría activa.
-* **Estado vacío** con icono `SearchX` y botón para restablecer filtros.
-* **Tarjetas de producto**, modal de detalle con pirámide olfativa, selector de cantidad, stock y precios duales (moneda base + Bs).
-* **Bolsa lateral** con control de cantidades, subtotal en moneda base, total estimado en Bs, datos opcionales del cliente y enlace de WhatsApp con el pedido formateado.
-* **Pie de página** con enlaces sociales configurables y acceso discreto al panel.
-
-La lógica de catálogo está separada en:
-
-* `src/components/CatalogFilters/useCatalogFilters.ts`: estado, búsqueda, filtros, orden y contadores mediante `useMemo`, leyendo directamente de `StoreContext`.
-* `src/components/CatalogFilters/CatalogFilters.tsx`: buscador, pills, selector de orden, contador y botón de limpiar.
-* `src/lib/catalog.ts`: coincidencia de búsqueda y ordenamiento puro.
-* `src/components/features/Catalog.tsx`: integración con las tarjetas, el modal y el estado vacío.
-
-### Panel administrativo
-
-* **Configuración**: moneda base (USD/EUR), tasa del día en Bs, WhatsApp del negocio y enlaces de Instagram/TikTok. Al guardar, los precios en Bs del catálogo y de la bolsa se recalculan al instante.
-* **Productos**: búsqueda, creación, edición y eliminación. Incluye stock, notas, descripción, precio y carga de imagen con vista previa.
-* **Banners**: creación, edición, eliminación y reordenamiento del carrusel. Incluye carga de imagen con vista previa.
-* Los cambios se reflejan de inmediato en la tienda durante la sesión y se conservan al recargar mediante `localStorage` (clave `aurum-perfumeria-demo-v1`).
-
-Las imágenes subidas se comprimen en el cliente (WebP con fallback a JPEG) y se guardan como data URL para que sobrevivan a una recarga en modo demo. En los handlers de guardado hay comentarios `TODO` para sustituir esto por una Server Action y Cloudflare R2.
+| `pnpm dev` | Servidor de desarrollo de Next.js (usa `DATABASE_URL`). |
+| `pnpm build` | Build de producción de Next.js. |
+| `pnpm lint` | ESLint. |
+| `pnpm exec tsc --noEmit` | Comprobación de TypeScript. |
+| `pnpm start` | Servidor de Next.js con el build de producción. |
+| `pnpm cf:build` | Genera el worker de OpenNext en `.open-next/`. |
+| `pnpm cf:preview` | Construye y previsualiza el Worker en Wrangler (`wrangler dev`). |
+| `pnpm cf:deploy` | Construye y despliega en Cloudflare Workers. |
+| `pnpm create-admin` | Crea el dueño o cambia su contraseña. |
 
 ## Arquitectura
 
 ```text
 src/
+├── actions/                  # Server Actions ("use server")
+│   ├── auth.ts               # loginAction / logoutAction
+│   ├── catalog.ts            # getStorefrontData / getAdminDashboardData (lecturas)
+│   ├── products.ts           # guardar y eliminar productos (+ notas e imágenes)
+│   ├── banners.ts            # guardar, reordenar, activar/desactivar, eliminar
+│   ├── categories.ts         # crear, renombrar, reordenar, eliminar
+│   └── settings.ts           # store_settings
 ├── app/
-│   ├── layout.tsx              # Fuentes, metadata, providers globales
-│   ├── page.tsx                # Portada
-│   ├── icon.svg                # Favicon
+│   ├── page.tsx              # portada dinámica: lee PostgreSQL y monta StoreProvider
 │   └── admin/
-│       ├── layout.tsx          # noindex para el panel
-│       ├── page.tsx            # Panel administrativo
-│       └── login/page.tsx      # Login de demostración
+│       ├── layout.tsx        # metadata noindex
+│       ├── login/page.tsx    # login (redirige a /admin si ya hay sesión)
+│       └── (dashboard)/      # layout protegido + página /admin
 ├── components/
-│   ├── admin/                  # Login, dashboard, formularios y paneles CRUD
-│   ├── CatalogFilters/         # Buscador + filtros + hook de catálogo
-│   ├── features/               # Header, hero, catálogo, tarjetas, bolsa, footer
-│   └── ui/                     # Botones, diálogos, toast, inputs, logo, imagen
-├── context/StoreContext.tsx    # Productos, banners, carrito, tasa, sesión y persistencia
-├── data/mock.ts                # 8 perfumes y 3 banners de prueba
-├── lib/                        # Moneda, WhatsApp, búsqueda/orden, imágenes, enlaces, storage
-├── styles/                     # Variables, mixins y estilos globales de Sass
-└── types/                      # Product, Banner, CartItem, StoreSettings, etc.
+│   ├── admin/                # login, dashboard, paneles y formularios
+│   ├── CatalogFilters/       # buscador, pills dinámicos, orden
+│   ├── features/             # hero/carrusel, catálogo, tarjetas, modal, bolsa...
+│   └── ui/                   # botones, diálogos, toast, inputs, imagen...
+├── context/StoreContext.tsx  # datos del servidor + bolsa/búsqueda en cliente
+├── lib/
+│   ├── db.ts                 # pg + Hyperdrive / DATABASE_URL
+│   ├── auth.ts               # JWT, cookie, bcrypt
+│   ├── storage/r2.ts         # uploadImage / deleteImage / validateImageForUpload
+│   ├── imageCompression.ts   # Canvas → WebP (< 1 MB)
+│   ├── imageRules.ts         # límites y MIME compartidos cliente/servidor
+│   ├── storage.ts            # solo la bolsa en localStorage
+│   ├── slug.ts, validation.ts, revalidate.ts, ...
+├── styles/                   # variables, mixins y estilos globales de Sass
+└── types/                    # Product, Category, Banner, StoreSettings, ...
+database/
+├── schema.sql                # esquema completo (incluye categories)
+├── migrations/001_categories.sql
+└── seed.sql                  # 4 categorías, 8 productos, 72 notas, 3 banners y settings
 ```
 
-## Sistema de diseño y estilos
+### Flujo de datos
 
-* Toda la estética de componentes vive en archivos `*.module.scss`.
-* La paleta, tipografías, breakpoints, radios, transiciones y sombras se editan en `src/styles/_variables.scss`.
-* Los mixins reutilizables se editan en `src/styles/_mixins.scss` (`container`, `eyebrow`, `gold-text`, `focus-ring`, `ambient-gold`, `no-scrollbar`, etc.).
-* `src/styles/globals.scss` contiene únicamente reset, base tipográfica, accesibilidad y estilos del documento/backdrop.
-* Gracias a `next.config.ts`, las variables y mixins están disponibles automáticamente en cualquier `.scss` sin escribir `@use`.
-* Fuentes con `next/font/google`: **Cormorant Garamond** (títulos y precios) e **Inter** (interfaz).
+* `src/app/page.tsx` es dinámico (`force-dynamic`): llama a `getStorefrontData()` y pasa productos (con notas y categoría), categorías, banners activos ordenados y `store_settings` a `StoreProvider`.
+* El carrito, la búsqueda y los datos del pedido viven en el cliente. La bolsa se guarda en `localStorage`; el catálogo siempre viene de PostgreSQL.
+* El panel (`/admin`) está en un route group protegido por `getSession()` en su layout. `getAdminDashboardData()` también valida la sesión y devuelve todos los banners (activos e inactivos).
+* Cada Server Action administrativa verifica la sesión antes de validar, tocar la base o subir a R2.
+* Tras cada mutación se llama a `revalidatePath("/")` y `revalidatePath("/admin")`.
 
-### Iconografía
+### Server Actions
 
-Todos los iconos de la interfaz son componentes de `lucide-react` con trazo fino. No se usan emojis ni caracteres como iconos; los puntos separadores, líneas y ornamentos son elementos CSS o iconos vectoriales.
+| Acción | Descripción |
+| :--- | :--- |
+| `loginAction` / `logoutAction` | Autentican contra `admin_users` y gestionan la cookie de sesión. |
+| `getStorefrontData` | Lectura pública: productos + notas + categoría, banners activos, settings. No expone `image_key`. |
+| `getAdminDashboardData` | Lectura del panel (requiere sesión): todo el catálogo, banners inactivos y conteo de productos por categoría. |
+| `saveProductAction` / `deleteProductAction` | Crear/editar/eliminar productos. Las notas se reemplazan con `DELETE` + `INSERT` dentro de la misma transacción. |
+| `saveBannerAction` / `moveBannerAction` / `setBannerActiveAction` / `deleteBannerAction` | CRUD de banners, orden por `sort_order` y estado activo. |
+| `createCategoryAction` / `renameCategoryAction` / `moveCategoryAction` / `deleteCategoryAction` | Categorías dinámicas con slug único y orden. |
+| `saveSettingsAction` | Moneda base (USD/EUR), tasa, WhatsApp y redes sociales. |
 
-La versión instalada de `lucide-react` no incluye glifos de marca de Instagram, TikTok ni WhatsApp. Para respetar la regla de usar exclusivamente Lucide, los enlaces sociales usan `Camera`, `Music2` y `MessageCircle`, cada uno con su etiqueta accesible.
+### Categorías dinámicas
 
-## Cloudflare Pages
+La tabla `categories` alimenta los pills de filtro del catálogo público, el `<select>` del formulario de producto y la sección **Categorías** del panel. `products.category_id` es una FK `ON DELETE RESTRICT`: si una categoría tiene productos, la acción devuelve un mensaje claro y el panel también lo avisa.
 
-El proyecto ya está preparado como sitio estático:
+### Imágenes: compresión cliente + R2
 
-* `next.config.ts` tiene `output: "export"`, `trailingSlash: true` e `images.unoptimized: true`.
-* `pnpm build` genera `out/`.
-* En Cloudflare Pages crea un proyecto con:
-  * **Build command**: `pnpm build`
-  * **Build output directory**: `out`
-  * **Node.js**: 20.9 o superior (recomendado 22).
+1. `ImageUploadField` ejecuta `src/lib/imageCompression.ts` antes de guardar: convierte siempre a **WebP**, redimensiona manteniendo proporción (máx. **1200 px** de ancho en productos y **1920 px** en banners) y baja la calidad desde `0.85` hasta lograr ≤ 600 KB (límite duro < 1 MB). Si hace falta, reduce dimensiones. Muestra tamaño original, tamaño optimizado, dimensiones y calidad.
+2. Al guardar, el formulario envía el `File` optimizado a la Server Action. La acción llama a `validateImageForUpload` —MIME `image/webp|jpeg|png` y tamaño máximo `1024 * 1024` bytes— antes de subir a R2.
+3. `uploadImage(file, folder)` usa `aws4fetch`, guarda con `Cache-Control: public, max-age=31536000, immutable` y devuelve `{ imageUrl, imageKey }`. La BD guarda ambas columnas.
+4. Al reemplazar una imagen o eliminar un producto/banner se llama a `deleteImage(oldImageKey)` después de confirmar la transacción. Si la subida tuvo éxito pero falla la base, se borra la imagen nueva para no dejar huérfanos. Un fallo al borrar el objeto antiguo se registra sin invalidar el guardado.
+5. Las imágenes se suben desde el servidor, por lo que R2 no necesita CORS para el navegador.
 
-Para integrar Server Actions y una sesión real en el futuro será necesario dejar de exportar estáticamente y usar el adaptador de Cloudflare para Next.js (Workers/OpenNext). Los puntos de integración ya están marcados con `TODO` en el código.
+`next.config.ts` sube `experimental.serverActions.bodySizeLimit` a `2mb` para dar margen al archivo de casi 1 MB más el resto del payload; la validación estricta de 1 MB sigue en la acción.
 
-## Variables de entorno
+### Autenticación
 
-* `NEXT_PUBLIC_SITE_URL` — URL pública para metadata/Open Graph (opcional; por defecto se usa el placeholder de `layout.tsx`).
+* Solo existe el acceso del dueño; no hay endpoint de registro.
+* Contraseña: hash bcrypt (coste 12) en `admin_users.password_hash`; nunca se guarda en claro. El script `scripts/create-admin.mjs` hace el hash e inserta/actualiza.
+* Sesión: JWT HS256 firmado con `jose` y `AUTH_SECRET` (mínimo 32 caracteres), con `sub`, `email`, `issuer`, `audience`, `iat` y expiración de 7 días.
+* Cookie: `parfums_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age` de 7 días.
+* El layout protegido de `/admin` redirige a `/admin/login`; todas las acciones administrativas vuelven a comprobar la sesión en servidor.
+
+### Base de datos
+
+* `categories`: `id UUID`, `name UNIQUE`, `slug UNIQUE`, `sort_order`, `created_at`; índice único sobre `lower(name)`.
+* `products`: `category_id UUID REFERENCES categories(id) ON DELETE RESTRICT`, `price NUMERIC(12,2)`, `size_ml`, `is_available BOOLEAN`, `featured`, `image_url`, `image_key`, timestamps.
+* `product_notes`: pirámide olfativa normalizada por `(product_id, layer, position)` con `layer IN ('top','heart','base')` y `ON DELETE CASCADE`.
+* `banners`: textos, `link`, `sort_order`, `is_active`, `image_url`, `image_key`, timestamps.
+* `store_settings`: fila única (`id = 1`), moneda `USD|EUR`, tasa, WhatsApp, Instagram y TikTok.
+* `admin_users`: email único normalizado en minúsculas y `password_hash`.
+* `database/seed.sql` es idempotente: 4 categorías, 8 productos, 72 notas, 3 banners y la configuración base. No siembra ningún administrador.
+
+### Verificación
+
+```bash
+pnpm exec tsc --noEmit
+pnpm lint
+pnpm build
+```
+
+El esquema, la migración y las consultas se validaron contra PostgreSQL embebido (PGlite), incluyendo la migración desde el esquema anterior con datos, la idempotencia del seed y las restricciones `ON DELETE RESTRICT`/FK.
+
+## Despliegue en Cloudflare Workers
+
+1. Autentica Wrangler:
+
+   ```bash
+   pnpm exec wrangler login
+   ```
+
+2. Crea el bucket de R2 (o usa uno existente) y el Hyperdrive apuntando a tu PostgreSQL:
+
+   ```bash
+   pnpm exec wrangler r2 bucket create parfums-images
+   pnpm exec wrangler hyperdrive create parfums-db --connection-string="postgres://usuario:clave@host:5432/parfums"
+   ```
+
+3. Edita `wrangler.jsonc`:
+   * `hyperdrive[0].id`: el ID que devolvió `hyperdrive create` (sustituye los ceros).
+   * `hyperdrive[0].localConnectionString`: tu PostgreSQL local si vas a previsualizar con Wrangler.
+   * `vars.R2_ACCOUNT_ID`, `vars.R2_BUCKET_NAME`, `vars.R2_PUBLIC_URL`: tus valores reales (la URL pública de R2 o tu dominio personalizado).
+   * Si cambias `name`, actualiza también `services[0].service` (`WORKER_SELF_REFERENCE`).
+
+4. Configura los secretos (no van en `wrangler.jsonc`):
+
+   ```bash
+   pnpm exec wrangler secret put AUTH_SECRET
+   pnpm exec wrangler secret put R2_ACCESS_KEY_ID
+   pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
+   ```
+
+5. Aplica `database/schema.sql` (o la migración `001_categories.sql` si la base ya existía) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
+
+6. Construye y despliega:
+
+   ```bash
+   pnpm cf:build
+   pnpm cf:deploy
+   ```
+
+   Para probar el Worker en local: copia `.dev.vars.example` a `.dev.vars`, rellena los secretos y ejecuta `pnpm cf:preview`.
+
+> OpenNext avisa de que su soporte en Windows no es completo: el build puede fallar al crear symlinks (EPERM) en `.open-next`. Usa WSL, Linux/macOS o CI para `cf:build`/`cf:deploy`. Con `next dev` y `DATABASE_URL` no se ve afectado.
+
+### Variables de entorno
+
+| Variable | Uso |
+| :--- | :--- |
+| `NEXT_PUBLIC_SITE_URL` | URL pública para metadata/Open Graph (opcional). |
+| `DATABASE_URL` | Conexión directa a PostgreSQL en desarrollo local (`next dev`). No es necesaria en el Worker. |
+| `AUTH_SECRET` | Secreto de firma JWT, mínimo 32 caracteres. Obligatorio. |
+| `R2_ACCOUNT_ID` | ID de la cuenta de Cloudflare. |
+| `R2_ACCESS_KEY_ID` | Access Key ID del token S3 de R2. |
+| `R2_SECRET_ACCESS_KEY` | Secret Access Key del token (nunca con prefijo `NEXT_PUBLIC_`). |
+| `R2_BUCKET_NAME` | Nombre del bucket de imágenes. |
+| `R2_PUBLIC_URL` | URL pública/CDN del bucket (R2.dev o dominio propio), sin barra final. |
+
+`src/lib/db.ts` usa `DATABASE_URL` en `next dev` y, en el Worker/preview de Cloudflare, el `connectionString` del binding `HYPERDRIVE`. Cada operación abre un `Client` de `pg` y lo cierra al terminar; Hyperdrive mantiene el pool real.
 
 ## Créditos de imágenes de demostración
 
-Las marcas, envases y fotografías son propiedad de sus titulares y se usan como referencia visual del prototipo. Sustitúyelos por material propio con derechos de uso antes de publicar.
-
-* Unsplash: [Chanel N°5](https://images.unsplash.com/photo-1541643600914-78b084683601), [Black Opium](https://images.unsplash.com/photo-1600612253971-422e7f7faeb6), [Bleu de Chanel](https://images.unsplash.com/photo-1523293182086-7651a899d37f), [Versace Eros](https://images.unsplash.com/photo-1587017539504-67cfbddac569), [perfume dorado](https://images.unsplash.com/photo-1588405748880-12d1d2a59f75) y [bodegón de perfumes](https://images.unsplash.com/photo-1615634260167-c8cdede054de).
-* Pexels: [Honeymoon (Anis Salmani)](https://www.pexels.com/photo/a-bottle-of-perfume-11711807/), [Oud Mood (McFollis)](https://www.pexels.com/photo/38721545/) y [Turath (Nawf Al Maqbali)](https://www.pexels.com/photo/17155333/).
+Las marcas, envases y fotografías del seed son propiedad de sus titulares y se usan como referencia visual. Sustitúyelos por material propio con derechos de uso antes de publicar. Las URLs del seed apuntan a Unsplash y las de los banners a `/public/images/banners`.

@@ -32,6 +32,7 @@ export function Catalog() {
         <CatalogFilters
           query={filters.query}
           onQueryChange={filters.setQuery}
+          categories={filters.categories}
           activeCategory={filters.activeCategory}
           onCategoryChange={filters.setActiveCategory}
           sort={filters.sort}

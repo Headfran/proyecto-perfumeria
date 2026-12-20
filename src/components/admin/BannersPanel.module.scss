@@ -156,7 +156,44 @@
 
 .itemLabel {
   @include eyebrow(0.5625rem, 0.3em);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   color: rgba($muted, 0.7);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid;
+  padding: 0.1875rem 0.45rem;
+  font-family: $font-sans;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.statusActive {
+  border-color: rgba($gold, 0.3);
+  background-color: rgba($gold, 0.08);
+  color: $gold-light;
+}
+
+.statusInactive {
+  border-color: rgba($muted, 0.25);
+  background-color: rgba($background, 0.5);
+  color: $muted;
+}
+
+.statusDot {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background-color: currentColor;
 }
 
 .itemTitle {

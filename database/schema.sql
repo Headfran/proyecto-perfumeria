@@ -1,0 +1,278 @@
+-- ============================================================================
+-- PARFUMS · Esquema de base de datos PostgreSQL
+-- ============================================================================
+-- Propuesta de modelado relacional para la tienda. No incluye conexión, API
+-- ni Server Actions: este archivo solo crea la estructura y sus restricciones.
+--
+-- Requisitos
+--   · PostgreSQL 13 o superior (gen_random_uuid() viene incluido desde PG 13).
+--   · Ejecutar sobre una base de datos vacía.
+--
+-- Uso (sin Docker)
+--   createdb parfums
+--   psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/schema.sql
+--   psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql  -- datos demo (opcional)
+--
+-- Criterios de diseño
+--   · snake_case; importes con NUMERIC (nunca float); fechas con TIMESTAMPTZ.
+--   · Normalización: las notas olfativas (listas ordenadas) viven en
+--     product_notes, no en columnas repetidas ni en JSON.
+--   · Imágenes en Cloudflare R2: la base de datos solo guarda metadatos.
+--       image_url -> URL pública/CDN que consume el frontend.
+--       image_key -> clave del objeto dentro del bucket (p. ej.
+--                    'products/<uuid>/oud-noir.webp') para borrarlo o
+--                    reemplazarlo desde el servidor.
+--     La base de datos no borra objetos de R2. Al reemplazar o eliminar una
+--     imagen, la capa de aplicación debe borrar el objeto usando el image_key
+--     anterior. image_key es NULL cuando la imagen no vive en R2 (por ejemplo,
+--     las URLs externas de Unsplash del modo demo).
+--   · El dueño inicia sesión con email; admin_users guarda solo el hash de la
+--     contraseña (Argon2id o bcrypt). Nunca se almacena la contraseña en claro.
+--   · featured todavía no se edita desde el panel: se incluye preparado para
+--     el orden "Destacados" del catálogo.
+--   · Las categorías son dinámicas: products.category_id referencia a
+--     categories con ON DELETE RESTRICT (no se borra una categoría con productos).
+-- ============================================================================
+
+BEGIN;
+
+-- ----------------------------------------------------------------------------
+-- Función reutilizable: mantiene updated_at al día en cada UPDATE.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- categories · líneas olfativas gestionables desde /admin
+-- ----------------------------------------------------------------------------
+CREATE TABLE categories (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        TEXT NOT NULL,
+    slug        TEXT NOT NULL,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT categories_name_key UNIQUE (name),
+    CONSTRAINT categories_slug_key UNIQUE (slug),
+    CONSTRAINT categories_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT categories_slug_format
+        CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    CONSTRAINT categories_sort_order_non_negative CHECK (sort_order >= 0)
+);
+
+COMMENT ON TABLE categories IS 'Categorías/líneas del catálogo, creadas y ordenadas desde el panel.';
+COMMENT ON COLUMN categories.sort_order IS 'Orden ascendente de las categorías en filtros y formularios.';
+
+-- Evita categorías duplicadas solo por mayúsculas/minúsculas.
+CREATE UNIQUE INDEX categories_name_lower_uidx ON categories (lower(name));
+CREATE INDEX categories_sort_order_idx ON categories (sort_order, name);
+
+-- ----------------------------------------------------------------------------
+-- products · catálogo de fragancias
+-- ----------------------------------------------------------------------------
+CREATE TABLE products (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    -- Identificador legible y estable para URLs. Los ids del mock se conservan
+    -- aquí para facilitar la futura integración.
+    slug          TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    brand         TEXT NOT NULL,
+    category_id   UUID NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    family        TEXT NOT NULL,
+    description   TEXT NOT NULL DEFAULT '',
+    size_ml       INTEGER NOT NULL,
+    -- Precio en la moneda base definida en store_settings.currency.
+    price         NUMERIC(12, 2) NOT NULL,
+    -- Disponibilidad manual: FALSE = "Agotado". No existe stock numérico.
+    is_available  BOOLEAN NOT NULL DEFAULT TRUE,
+    -- No está expuesto aún en el frontend; listo para el orden "Destacados".
+    featured      BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Imagen en Cloudflare R2: URL pública/CDN y clave del objeto en el bucket
+    -- (NULL si la imagen no vive en R2, por ejemplo una URL externa del demo).
+    image_url     TEXT,
+    image_key     TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT products_slug_key UNIQUE (slug),
+    CONSTRAINT products_slug_format
+        CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    CONSTRAINT products_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT products_brand_not_blank CHECK (btrim(brand) <> ''),
+    CONSTRAINT products_family_not_blank CHECK (btrim(family) <> ''),
+    CONSTRAINT products_size_ml_positive CHECK (size_ml > 0),
+    CONSTRAINT products_price_positive CHECK (price > 0),
+    CONSTRAINT products_image_url_not_blank
+        CHECK (image_url IS NULL OR btrim(image_url) <> ''),
+    CONSTRAINT products_image_key_not_blank
+        CHECK (image_key IS NULL OR btrim(image_key) <> ''),
+    CONSTRAINT products_image_key_requires_url
+        CHECK (image_key IS NULL OR image_url IS NOT NULL)
+);
+
+COMMENT ON TABLE products IS 'Catálogo de fragancias de la tienda.';
+COMMENT ON COLUMN products.is_available IS 'Disponibilidad manual. FALSE = Agotado y no se puede añadir a la bolsa.';
+COMMENT ON COLUMN products.featured IS 'Preparado para el orden "Destacados"; aún no se edita desde el panel.';
+COMMENT ON COLUMN products.image_url IS 'URL pública/CDN de la imagen (Cloudflare R2 o URL externa).';
+COMMENT ON COLUMN products.image_key IS 'Clave del objeto en Cloudflare R2 para borrarlo o reemplazarlo; NULL si no está en R2.';
+
+-- ----------------------------------------------------------------------------
+-- product_notes · pirámide olfativa normalizada (una fila por nota)
+-- layer: 'top' = salida · 'heart' = corazón · 'base' = fondo
+-- ----------------------------------------------------------------------------
+CREATE TABLE product_notes (
+    product_id  UUID NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    layer       TEXT NOT NULL,
+    position    SMALLINT NOT NULL,
+    note        TEXT NOT NULL,
+
+    PRIMARY KEY (product_id, layer, position),
+    CONSTRAINT product_notes_layer_valid
+        CHECK (layer IN ('top', 'heart', 'base')),
+    CONSTRAINT product_notes_position_positive CHECK (position > 0),
+    CONSTRAINT product_notes_note_not_blank CHECK (btrim(note) <> ''),
+    CONSTRAINT product_notes_layer_note_key UNIQUE (product_id, layer, note)
+);
+
+COMMENT ON TABLE product_notes IS 'Notas olfativas ordenadas por capa: top (salida), heart (corazón) y base (fondo).';
+
+-- ----------------------------------------------------------------------------
+-- banners · piezas del carrusel principal
+-- ----------------------------------------------------------------------------
+CREATE TABLE banners (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title        TEXT NOT NULL,
+    subtitle     TEXT NOT NULL DEFAULT '',
+    button_text  TEXT NOT NULL DEFAULT '',
+    link         TEXT NOT NULL DEFAULT '',
+    -- Menor valor = aparece primero en el carrusel. El panel reordena esta columna.
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+    image_url    TEXT NOT NULL,
+    image_key    TEXT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT banners_title_not_blank CHECK (btrim(title) <> ''),
+    CONSTRAINT banners_sort_order_non_negative CHECK (sort_order >= 0),
+    CONSTRAINT banners_image_url_not_blank CHECK (btrim(image_url) <> ''),
+    CONSTRAINT banners_image_key_not_blank
+        CHECK (image_key IS NULL OR btrim(image_key) <> ''),
+    -- Un botón visible necesita un destino.
+    CONSTRAINT banners_button_requires_link
+        CHECK (btrim(button_text) = '' OR btrim(link) <> ''),
+    -- Enlaces permitidos: ancla (#...), ruta interna (/...) o URL http(s).
+    -- Se rechazan esquemas peligrosos como javascript: o data:.
+    CONSTRAINT banners_link_safe
+        CHECK (link = '' OR link ~* '^(#|/|https?://)')
+);
+
+COMMENT ON TABLE banners IS 'Banners del carrusel principal de la tienda.';
+COMMENT ON COLUMN banners.sort_order IS 'Orden ascendente dentro del carrusel.';
+COMMENT ON COLUMN banners.image_key IS 'Clave del objeto en Cloudflare R2 para borrarlo o reemplazarlo; NULL si no está en R2.';
+
+-- ----------------------------------------------------------------------------
+-- store_settings · configuración de la tienda (fila única, id = 1)
+-- ----------------------------------------------------------------------------
+CREATE TABLE store_settings (
+    id               SMALLINT PRIMARY KEY DEFAULT 1,
+    currency         TEXT NOT NULL DEFAULT 'USD',
+    -- Bolívares por cada unidad de la moneda base.
+    exchange_rate    NUMERIC(14, 4) NOT NULL,
+    whatsapp_number  TEXT NOT NULL,
+    instagram_url    TEXT NOT NULL DEFAULT '',
+    tiktok_url       TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    -- El PRIMARY KEY + este CHECK garantizan que solo exista la fila id = 1.
+    CONSTRAINT store_settings_single_row CHECK (id = 1),
+    CONSTRAINT store_settings_currency_valid CHECK (currency IN ('USD', 'EUR')),
+    CONSTRAINT store_settings_exchange_rate_positive CHECK (exchange_rate > 0),
+    -- Mismo criterio que isValidWhatsAppNumber(): de 10 a 15 dígitos.
+    CONSTRAINT store_settings_whatsapp_format
+        CHECK (whatsapp_number ~ '^[0-9]{10,15}$'),
+    CONSTRAINT store_settings_instagram_url_format
+        CHECK (instagram_url = '' OR instagram_url ~* '^https?://'),
+    CONSTRAINT store_settings_tiktok_url_format
+        CHECK (tiktok_url = '' OR tiktok_url ~* '^https?://')
+);
+
+COMMENT ON TABLE store_settings IS 'Configuración de la tienda. Una única fila (id = 1).';
+COMMENT ON COLUMN store_settings.exchange_rate IS 'Bolívares por cada unidad de currency (USD o EUR).';
+
+-- ----------------------------------------------------------------------------
+-- admin_users · acceso al panel (dueño / administradores)
+-- ----------------------------------------------------------------------------
+CREATE TABLE admin_users (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    -- Login único. Se guarda en minúsculas para evitar duplicados por mayúsculas.
+    email         TEXT NOT NULL,
+    -- Hash Argon2id o bcrypt generado en el servidor. Nunca la contraseña en claro.
+    password_hash TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT admin_users_email_key UNIQUE (email),
+    CONSTRAINT admin_users_email_normalized
+        CHECK (email = btrim(email) AND email = lower(email)),
+    CONSTRAINT admin_users_email_format
+        CHECK (email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'),
+    CONSTRAINT admin_users_password_hash_length
+        CHECK (char_length(password_hash) >= 20)
+);
+
+COMMENT ON TABLE admin_users IS 'Acceso al panel administrativo. Solo se guarda el hash de la contraseña (Argon2id o bcrypt).';
+
+-- ----------------------------------------------------------------------------
+-- Triggers de updated_at
+-- ----------------------------------------------------------------------------
+CREATE TRIGGER products_set_updated_at
+BEFORE UPDATE ON products
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER banners_set_updated_at
+BEFORE UPDATE ON banners
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER store_settings_set_updated_at
+BEFORE UPDATE ON store_settings
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+-- ----------------------------------------------------------------------------
+-- Índices
+-- ----------------------------------------------------------------------------
+
+-- Catálogo: filtro por categoría, disponibilidad y orden por precio.
+CREATE INDEX products_category_id_idx ON products (category_id);
+CREATE INDEX products_availability_idx ON products (is_available);
+CREATE INDEX products_price_idx ON products (price);
+
+-- Sección de destacados disponibles.
+CREATE INDEX products_featured_idx ON products (created_at DESC)
+    WHERE featured AND is_available;
+
+-- Búsqueda por nota (comparaciones exactas sin distinguir mayúsculas).
+CREATE INDEX product_notes_note_idx ON product_notes (lower(note));
+
+-- Un mismo objeto de R2 no debe quedar referenciado por dos filas.
+CREATE UNIQUE INDEX products_image_key_uidx ON products (image_key)
+    WHERE image_key IS NOT NULL;
+CREATE UNIQUE INDEX banners_image_key_uidx ON banners (image_key)
+    WHERE image_key IS NOT NULL;
+
+-- Carrusel: orden de los banners activos (consulta pública) y del listado del
+-- panel (incluye inactivos).
+CREATE INDEX banners_active_order_idx ON banners (sort_order) WHERE is_active;
+CREATE INDEX banners_sort_order_idx ON banners (sort_order);
+
+COMMIT;

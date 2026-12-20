@@ -121,7 +121,6 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
               <ul>
                 {cartLines.map((line) => {
                   const { product, quantity } = line;
-                  const atStockLimit = quantity >= product.stock;
 
                   return (
                     <li key={line.productId} className={cartStyles.item}>
@@ -179,13 +178,7 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
                               onClick={() =>
                                 updateCartQuantity(product.id, quantity + 1)
                               }
-                              disabled={atStockLimit}
                               aria-label={`Añadir una unidad de ${product.name}`}
-                              title={
-                                atStockLimit
-                                  ? `Máximo disponible: ${product.stock}`
-                                  : undefined
-                              }
                               className={cartStyles.qtyButton}
                             >
                               <Plus
@@ -213,12 +206,6 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
                             </p>
                           </div>
                         </div>
-
-                        {atStockLimit ? (
-                          <p className={cartStyles.limitNote}>
-                            Máximo disponible: {product.stock}
-                          </p>
-                        ) : null}
 
                         <button
                           type="button"

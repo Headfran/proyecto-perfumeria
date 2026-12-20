@@ -1,28 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Images,
-  Loader2,
   LogOut,
   Package,
   Settings2,
   Store,
+  Tags,
   type LucideIcon,
 } from "lucide-react";
+import { logoutAction } from "@/actions/auth";
 import { BannersPanel } from "@/components/admin/BannersPanel";
+import { CategoriesPanel } from "@/components/admin/CategoriesPanel";
 import { ProductsPanel } from "@/components/admin/ProductsPanel";
 import { SettingsPanel } from "@/components/admin/SettingsPanel";
 import adminStyles from "@/components/admin/AdminDashboard.module.scss";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { buttonClasses } from "@/components/ui/buttonStyles";
-import { useStore } from "@/context/StoreContext";
-import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import type { AdminDashboardData } from "@/types";
 
-type AdminTab = "settings" | "products" | "banners";
+type AdminTab = "settings" | "products" | "categories" | "banners";
 
 interface TabDefinition {
   id: AdminTab;
@@ -33,23 +33,24 @@ interface TabDefinition {
 const TABS: TabDefinition[] = [
   { id: "settings", label: "Configuración", icon: Settings2 },
   { id: "products", label: "Productos", icon: Package },
+  { id: "categories", label: "Categorías", icon: Tags },
   { id: "banners", label: "Banners", icon: Images },
 ];
 
-export function AdminDashboard() {
-  const router = useRouter();
-  const { banners, isAdmin, isHydrated, logout, products } = useStore();
-  const [activeTab, setActiveTab] = useState<AdminTab>("settings");
+interface AdminDashboardProps {
+  data: AdminDashboardData;
+  adminEmail: string;
+}
 
-  useEffect(() => {
-    if (isHydrated && !isAdmin) {
-      router.replace("/admin/login");
-    }
-  }, [isAdmin, isHydrated, router]);
+export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
+  const { products, banners, categories, settings } = data;
+  const [activeTab, setActiveTab] = useState<AdminTab>("settings");
+  const [isLoggingOut, startLogout] = useTransition();
 
   const handleLogout = () => {
-    logout();
-    router.replace("/admin/login");
+    startLogout(() => {
+      void logoutAction();
+    });
   };
 
   const getTabCount = (tab: AdminTab): number | null => {
@@ -61,26 +62,12 @@ export function AdminDashboard() {
       return banners.length;
     }
 
+    if (tab === "categories") {
+      return categories.length;
+    }
+
     return null;
   };
-
-  if (!isHydrated || !isAdmin) {
-    return (
-      <main className={adminStyles.loading}>
-        <div aria-hidden="true" className={adminStyles.loadingAmbient} />
-        <BrandLogo size="md" className={adminStyles.loadingBrand} />
-        <p className={adminStyles.loadingText}>
-          <Loader2
-            aria-hidden="true"
-            size={16}
-            strokeWidth={1.6}
-            className={adminStyles.spin}
-          />
-          Verificando acceso...
-        </p>
-      </main>
-    );
-  }
 
   const activeTabDefinition =
     TABS.find((tab) => tab.id === activeTab) ?? TABS[0];
@@ -147,8 +134,8 @@ export function AdminDashboard() {
           <div className={adminStyles.sidebarFooter}>
             <div className={adminStyles.sessionBox}>
               <p className={adminStyles.sessionLabel}>Sesión</p>
-              <p className={adminStyles.sessionEmail}>{BRAND.adminEmail}</p>
-              <p className={adminStyles.sessionNote}>Modo demo local</p>
+              <p className={adminStyles.sessionEmail}>{adminEmail}</p>
+              <p className={adminStyles.sessionNote}>Sesión segura</p>
             </div>
 
             <Link
@@ -165,6 +152,7 @@ export function AdminDashboard() {
             <button
               type="button"
               onClick={handleLogout}
+              disabled={isLoggingOut}
               className={buttonClasses(
                 "ghost",
                 "md",
@@ -172,7 +160,7 @@ export function AdminDashboard() {
               )}
             >
               <LogOut aria-hidden="true" size={16} strokeWidth={1.5} />
-              Cerrar sesión
+              {isLoggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
             </button>
           </div>
         </aside>
@@ -200,7 +188,7 @@ export function AdminDashboard() {
               <div className={adminStyles.topbarActions}>
                 <span className={adminStyles.demoChip}>
                   <span aria-hidden="true" className={adminStyles.demoDot} />
-                  Modo demo
+                  Datos reales
                 </span>
 
                 <div className={adminStyles.mobileActions}>
@@ -215,6 +203,7 @@ export function AdminDashboard() {
                   <button
                     type="button"
                     onClick={handleLogout}
+                    disabled={isLoggingOut}
                     aria-label="Cerrar sesión"
                     title="Cerrar sesión"
                     className={buttonClasses("ghost", "iconSm")}
@@ -261,9 +250,22 @@ export function AdminDashboard() {
           <main className={adminStyles.main}>
             <div className={adminStyles.mainInner}>
               <div key={activeTab} className={adminStyles.panel}>
-                {activeTab === "settings" ? <SettingsPanel /> : null}
-                {activeTab === "products" ? <ProductsPanel /> : null}
-                {activeTab === "banners" ? <BannersPanel /> : null}
+                {activeTab === "settings" ? (
+                  <SettingsPanel settings={settings} products={products} />
+                ) : null}
+                {activeTab === "products" ? (
+                  <ProductsPanel
+                    products={products}
+                    categories={categories}
+                    settings={settings}
+                  />
+                ) : null}
+                {activeTab === "categories" ? (
+                  <CategoriesPanel categories={categories} />
+                ) : null}
+                {activeTab === "banners" ? (
+                  <BannersPanel banners={banners} />
+                ) : null}
               </div>
             </div>
           </main>

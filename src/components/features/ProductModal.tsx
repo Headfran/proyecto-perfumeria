@@ -25,10 +25,9 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
 
   const cartQuantity =
     cartLines.find((line) => line.productId === product.id)?.quantity ?? 0;
-  const maxAvailable = Math.max(0, product.stock - cartQuantity);
-  const canAdd = maxAvailable > 0;
-  const safeQuantity = Math.min(quantity, Math.max(1, maxAvailable));
-  const total = product.price * safeQuantity;
+  const isOutOfStock = !product.isAvailable;
+  const canAdd = product.isAvailable;
+  const total = product.price * quantity;
   const totalBs = toBs(total, settings.exchangeRate);
 
   const noteGroups = [
@@ -42,7 +41,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
       return;
     }
 
-    const result = addToCart(product.id, safeQuantity);
+    const result = addToCart(product.id, quantity);
 
     if (!result.ok) {
       notify(result.message, { tone: "error" });
@@ -53,11 +52,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
     openCart();
   };
 
-  const buttonLabel = !canAdd
-    ? product.stock <= 0
-      ? "Agotado"
-      : "Máximo en tu bolsa"
-    : "Añadir a la bolsa";
+  const buttonLabel = canAdd ? "Añadir a la bolsa" : "Agotado";
 
   return (
     <LuxeDialog onClose={onClose} size="lg" labelledBy={titleId}>
@@ -95,6 +90,14 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
           <div className={modalStyles.metaRow}>
             <span className={modalStyles.categoryBadge}>
               {product.category}
+            </span>
+            <span
+              className={cn(
+                modalStyles.availabilityBadge,
+                isOutOfStock && modalStyles.availabilityOut,
+              )}
+            >
+              {isOutOfStock ? "Agotado" : "Disponible"}
             </span>
             <span>{product.sizeMl} ml</span>
             <span aria-hidden="true" className={modalStyles.metaDot} />
@@ -138,20 +141,6 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
                   />
                   {product.sizeMl} ml
                 </p>
-              </div>
-
-              <div className={modalStyles.stockBlock}>
-                {product.stock <= 0 ? (
-                  <span className={cn(modalStyles.stockLabel, modalStyles.stockOut)}>
-                    Agotado
-                  </span>
-                ) : (
-                  <span className={modalStyles.stockLabel}>
-                    {product.stock <= 5
-                      ? `Últimas ${product.stock} unidades`
-                      : `${product.stock} disponibles`}
-                  </span>
-                )}
                 {cartQuantity > 0 ? (
                   <p className={modalStyles.inBag}>
                     En tu bolsa: {cartQuantity}
@@ -167,23 +156,21 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
                   onClick={() =>
                     setQuantity((current) => Math.max(1, current - 1))
                   }
-                  disabled={!canAdd || safeQuantity <= 1}
+                  disabled={!canAdd || quantity <= 1}
                   aria-label="Quitar una unidad"
                   className={modalStyles.qtyButton}
                 >
                   <Minus aria-hidden="true" size={14} strokeWidth={1.6} />
                 </button>
                 <span aria-live="polite" className={modalStyles.qtyValue}>
-                  {safeQuantity}
+                  {quantity}
                 </span>
                 <button
                   type="button"
                   onClick={() =>
-                    setQuantity((current) =>
-                      Math.min(maxAvailable, Math.max(1, current) + 1),
-                    )
+                    setQuantity((current) => Math.max(1, current) + 1)
                   }
-                  disabled={!canAdd || safeQuantity >= maxAvailable}
+                  disabled={!canAdd}
                   aria-label="Añadir una unidad"
                   className={modalStyles.qtyButton}
                 >
@@ -223,13 +210,6 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
                 </span>
               </div>
             </div>
-
-            {!canAdd && product.stock > 0 ? (
-              <p className={modalStyles.stockNote}>
-                Ya tienes todas las unidades disponibles en tu bolsa. Puedes
-                ajustar la cantidad desde la bolsa.
-              </p>
-            ) : null}
           </div>
         </div>
       </div>

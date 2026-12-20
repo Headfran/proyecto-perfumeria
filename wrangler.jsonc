@@ -1,0 +1,35 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "parfums",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-16",
+	// nodejs_compat es necesario para pg y bcryptjs cuando corren en Workers.
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Referencia al propio Worker (requerida por OpenNext para tareas internas).
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "parfums"
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "330faf2c68f04567a16681499a889a9c",
+			// Solo para `wrangler dev` / `opennextjs-cloudflare preview` en local.
+			"localConnectionString": "postgres://postgres:postgres@localhost:5432/parfums"
+		}
+	],
+	"vars": {
+		"R2_ACCOUNT_ID": "4463ea69a2c59308768ad086e8a0a63e",
+		"R2_BUCKET_NAME": "perfume-media",
+		"R2_PUBLIC_URL": "https://pub-b16403f1a8754c129defd6707a05eecc.r2.dev"
+	}
+}

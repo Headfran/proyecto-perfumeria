@@ -10,20 +10,21 @@ import {
 import filterStyles from "@/components/CatalogFilters/CatalogFilters.module.scss";
 import { cn } from "@/lib/utils";
 import {
-  CATALOG_FILTERS,
+  CATALOG_ALL_FILTER,
   CATALOG_SORT_OPTIONS,
-  type CatalogFilter,
   type CatalogSort,
+  type Category,
 } from "@/types";
 
 interface CatalogFiltersProps {
   query: string;
   onQueryChange: (value: string) => void;
-  activeCategory: CatalogFilter;
-  onCategoryChange: (category: CatalogFilter) => void;
+  categories: Category[];
+  activeCategory: string;
+  onCategoryChange: (categoryId: string) => void;
   sort: CatalogSort;
   onSortChange: (sort: CatalogSort) => void;
-  categoryCounts: Record<CatalogFilter, number>;
+  categoryCounts: Record<string, number>;
   resultCount: number;
   totalCount: number;
   hasActiveFilters: boolean;
@@ -33,6 +34,7 @@ interface CatalogFiltersProps {
 export function CatalogFilters({
   query,
   onQueryChange,
+  categories,
   activeCategory,
   onCategoryChange,
   sort,
@@ -43,6 +45,14 @@ export function CatalogFilters({
   hasActiveFilters,
   onClear,
 }: CatalogFiltersProps) {
+  const categoryPills = [
+    { id: CATALOG_ALL_FILTER, name: "Todos" },
+    ...categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+    })),
+  ];
+
   return (
     <div className={filterStyles.root}>
       <div className={filterStyles.toolbar}>
@@ -116,28 +126,28 @@ export function CatalogFilters({
           aria-label="Filtrar por categoría"
           className={filterStyles.pills}
         >
-          {CATALOG_FILTERS.map((filter) => {
-            const isActive = filter === activeCategory;
+          {categoryPills.map((filter) => {
+            const isActive = filter.id === activeCategory;
 
             return (
               <button
-                key={filter}
+                key={filter.id}
                 type="button"
-                onClick={() => onCategoryChange(filter)}
+                onClick={() => onCategoryChange(filter.id)}
                 aria-pressed={isActive}
                 className={cn(
                   filterStyles.pill,
                   isActive && filterStyles.pillActive,
                 )}
               >
-                {filter}
+                {filter.name}
                 <span
                   className={cn(
                     filterStyles.pillCount,
                     isActive && filterStyles.pillCountActive,
                   )}
                 >
-                  {categoryCounts[filter]}
+                  {categoryCounts[filter.id] ?? 0}
                 </span>
               </button>
             );

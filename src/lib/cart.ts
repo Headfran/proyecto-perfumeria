@@ -2,8 +2,8 @@ import type { CartItem, CartLine, Product } from "@/types";
 
 /**
  * Convierte los items guardados en el carrito en líneas completas.
- * Si un producto fue eliminado o se quedó sin stock, la línea desaparece;
- * si la cantidad supera el stock actual, se ajusta automáticamente.
+ * Si un producto fue eliminado o está agotado, la línea desaparece.
+ * La disponibilidad es booleana: no hay un máximo de unidades por producto.
  */
 export function getCartLines(cart: CartItem[], products: Product[]): CartLine[] {
   const productMap = new Map(products.map((product) => [product.id, product]));
@@ -11,14 +11,14 @@ export function getCartLines(cart: CartItem[], products: Product[]): CartLine[] 
 
   for (const item of cart) {
     const product = productMap.get(item.productId);
+    const quantity = Math.floor(item.quantity);
 
-    if (!product || product.stock <= 0 || item.quantity <= 0) {
-      continue;
-    }
-
-    const quantity = Math.min(Math.floor(item.quantity), product.stock);
-
-    if (quantity <= 0) {
+    if (
+      !product ||
+      !product.isAvailable ||
+      !Number.isFinite(quantity) ||
+      quantity <= 0
+    ) {
       continue;
     }
 
@@ -34,8 +34,9 @@ export function getCartLines(cart: CartItem[], products: Product[]): CartLine[] 
 }
 
 /**
- * Limpia, fusiona duplicados y ajusta cantidades al stock disponible.
+ * Limpia, fusiona duplicados y descarta productos agotados o eliminados.
  * Se usa al cargar el estado persistido y después de editar/eliminar productos.
+ * No recorta cantidades: ya no existe un contador numérico de stock.
  */
 export function normalizeCart(cart: CartItem[], products: Product[]): CartItem[] {
   const productMap = new Map(products.map((product) => [product.id, product]));
@@ -46,7 +47,12 @@ export function normalizeCart(cart: CartItem[], products: Product[]): CartItem[]
     const product = productMap.get(item.productId);
     const quantity = Math.floor(item.quantity);
 
-    if (!product || product.stock <= 0 || quantity <= 0) {
+    if (
+      !product ||
+      !product.isAvailable ||
+      !Number.isFinite(quantity) ||
+      quantity <= 0
+    ) {
       continue;
     }
 
@@ -56,10 +62,7 @@ export function normalizeCart(cart: CartItem[], products: Product[]): CartItem[]
     }
 
     const nextQuantity = (quantityByProduct.get(item.productId) ?? 0) + quantity;
-    quantityByProduct.set(
-      item.productId,
-      Math.min(nextQuantity, product.stock),
-    );
+    quantityByProduct.set(item.productId, nextQuantity);
   }
 
   return order

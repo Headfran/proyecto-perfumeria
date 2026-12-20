@@ -1,20 +1,23 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 /**
- * Build estático listo para Cloudflare Pages.
- *
- * `output: "export"` genera la carpeta `out/` con HTML, CSS y JS.
- * Como todo el estado vive en el cliente (modo demo), no necesitamos servidor.
- *
- * TODO: Cuando se integren Server Actions / R2 en Cloudflare, retirar
- * `output: "export"` y desplegar con el adaptador de Cloudflare para Next.js.
+ * App Router con backend real en Cloudflare Workers mediante
+ * @opennextjs/cloudflare. Ya no es un export estático.
  */
 const nextConfig: NextConfig = {
-  output: "export",
   trailingSlash: true,
+  experimental: {
+    serverActions: {
+      // El archivo optimizado puede pesar casi 1 MB; se deja margen para el
+      // resto de campos y el overhead del payload. La Server Action valida
+      // igualmente que el archivo no supere 1024 * 1024 bytes.
+      bodySizeLimit: "2mb",
+    },
+  },
   images: {
-    // Requerido por el build estático: no hay optimizador de imágenes en el edge.
+    // Las imágenes se optimizan en el cliente y se sirven desde Cloudflare R2.
     unoptimized: true,
   },
   sassOptions: {
@@ -23,5 +26,9 @@ const nextConfig: NextConfig = {
     additionalData: `@use "variables" as *; @use "mixins" as *;`,
   },
 };
+
+// Habilita los bindings de Cloudflare (Hyperdrive, etc.) durante `next dev`.
+// En build/producción el worker de OpenNext inyecta el contexto real.
+initOpenNextCloudflareForDev();
 
 export default nextConfig;

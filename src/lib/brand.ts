@@ -6,5 +6,4 @@ export const BRAND = {
   name: "PARFUMS",
   tagline: "Since 2023",
   legalName: "Parfums Since 2023",
-  adminEmail: "admin@aurum.com",
 } as const;

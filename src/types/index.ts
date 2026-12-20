@@ -1,16 +1,3 @@
-export const PRODUCT_CATEGORIES = [
-  "Dama",
-  "Caballero",
-  "Unisex",
-  "Árabes",
-] as const;
-
-export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
-
-export const CATALOG_FILTERS = ["Todos", ...PRODUCT_CATEGORIES] as const;
-
-export type CatalogFilter = (typeof CATALOG_FILTERS)[number];
-
 export const CATALOG_SORT_OPTIONS = [
   { value: "destacados", label: "Destacados" },
   { value: "precio-asc", label: "Menor precio" },
@@ -20,7 +7,12 @@ export const CATALOG_SORT_OPTIONS = [
 
 export type CatalogSort = (typeof CATALOG_SORT_OPTIONS)[number]["value"];
 
+/** Clave reservada para el pill "Todos" del catálogo. */
+export const CATALOG_ALL_FILTER = "all";
+
 export type Currency = "USD" | "EUR";
+
+export const CURRENCIES: readonly Currency[] = ["USD", "EUR"];
 
 export interface ProductNotes {
   /** Notas de salida */
@@ -31,11 +23,24 @@ export interface ProductNotes {
   base: string[];
 }
 
-export interface Product {
+/** Categoría/línea del catálogo (tabla categories). */
+export interface Category {
   id: string;
   name: string;
+  slug: string;
+  sortOrder: number;
+  /** Número de productos asociados; se usa en el panel para bloquear borrados. */
+  productCount: number;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  name: string;
   brand: string;
-  category: ProductCategory;
+  categoryId: string;
+  /** Nombre de la categoría (JOIN con categories) para mostrar en la UI. */
+  category: string;
   /** Familia olfativa, por ejemplo: "Amaderada especiada" */
   family: string;
   notes: ProductNotes;
@@ -44,12 +49,17 @@ export interface Product {
   sizeMl: number;
   /** Precio en la moneda base configurada (USD o EUR) */
   price: number;
-  stock: number;
-  /** Ruta local, URL o data URL (imágenes subidas en modo demo) */
+  /**
+   * Disponibilidad manual del producto. No se lleva inventario numérico:
+   * `false` equivale a "Agotado" y bloquea añadirlo a la bolsa.
+   */
+  isAvailable: boolean;
+  featured: boolean;
+  /** URL pública/CDN de la imagen (R2 o URL externa) o cadena vacía. */
   image: string;
+  /** Clave del objeto en R2; null si la imagen no vive en R2 o no hay imagen. */
+  imageKey: string | null;
 }
-
-export type ProductDraft = Omit<Product, "id"> & { id?: string };
 
 export interface Banner {
   id: string;
@@ -57,10 +67,11 @@ export interface Banner {
   subtitle: string;
   buttonText: string;
   link: string;
+  sortOrder: number;
+  isActive: boolean;
   image: string;
+  imageKey: string | null;
 }
-
-export type BannerDraft = Omit<Banner, "id"> & { id?: string };
 
 export interface CartItem {
   productId: string;
@@ -90,6 +101,65 @@ export type AddToCartResult =
     }
   | {
       ok: false;
-      reason: "not-found" | "out-of-stock" | "stock-limit";
+      reason: "not-found" | "out-of-stock";
       message: string;
     };
+
+/** Datos que alimentan la tienda pública (solo banners activos). */
+export interface StorefrontData {
+  products: Product[];
+  categories: Category[];
+  banners: Banner[];
+  settings: StoreSettings;
+}
+
+/** Datos del panel: incluye todos los banners (activos e inactivos). */
+export type AdminDashboardData = StorefrontData;
+
+/** Entrada de la Server Action de productos (validada en servidor). */
+export interface ProductInput {
+  id?: string;
+  name: string;
+  brand: string;
+  categoryId: string;
+  family: string;
+  notes: ProductNotes;
+  description: string;
+  sizeMl: number;
+  price: number;
+  isAvailable: boolean;
+  featured?: boolean;
+  /** true si el usuario quitó la imagen existente. */
+  removeImage?: boolean;
+  /** Archivo ya optimizado en el cliente (WebP, < 1 MB). */
+  imageFile?: File | null;
+}
+
+/** Entrada de la Server Action de banners. */
+export interface BannerInput {
+  id?: string;
+  title: string;
+  subtitle: string;
+  buttonText: string;
+  link: string;
+  isActive?: boolean;
+  /** Archivo ya optimizado en el cliente (WebP, < 1 MB). */
+  imageFile?: File | null;
+}
+
+export type ActionResult<T = null> =
+  | {
+      ok: true;
+      data: T;
+      message: string;
+    }
+  | {
+      ok: false;
+      message: string;
+      fieldErrors?: Record<string, string>;
+    };
+
+/** Estado que usa useActionState en el login. */
+export interface AdminLoginState {
+  error: string | null;
+}

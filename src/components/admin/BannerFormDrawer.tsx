@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Save, X } from "lucide-react";
+import { saveBannerAction } from "@/actions/banners";
 import {
   FormField,
   getFieldDescriptionId,
@@ -15,9 +17,8 @@ import {
   formInputClasses,
   formTextareaClasses,
 } from "@/components/ui/formStyles";
-import { useStore } from "@/context/StoreContext";
 import { normalizeBannerLink } from "@/lib/link";
-import type { Banner, BannerDraft } from "@/types";
+import type { Banner, BannerInput } from "@/types";
 
 interface BannerFormDrawerProps {
   banner?: Banner;
@@ -50,10 +51,12 @@ export function BannerFormDrawer({
   onClose,
 }: BannerFormDrawerProps) {
   const titleId = useId();
-  const { saveBanner } = useStore();
+  const router = useRouter();
   const { notify } = useToast();
 
   const [isImageProcessing, setIsImageProcessing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<BannerErrors>({});
   const [form, setForm] = useState<BannerFormState>({
     title: banner?.title ?? "",
@@ -87,12 +90,12 @@ export function BannerFormDrawer({
   const linkHint =
     "Usa #catalogo, una ruta interna (/...) o una URL https://...";
   const imageHint =
-    "JPG, PNG o WebP. Máximo 8 MB. Se recomienda una imagen horizontal 16:9.";
+    "JPG, PNG o WebP. Se optimiza a WebP (máx. 1920 px de ancho y menos de 1 MB). Se recomienda una imagen horizontal 16:9.";
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (isImageProcessing) {
+    if (isImageProcessing || isSubmitting) {
       return;
     }
 
@@ -132,25 +135,45 @@ export function BannerFormDrawer({
       return;
     }
 
-    const draft: BannerDraft = {
+    const input: BannerInput = {
       id: banner?.id,
       title,
       subtitle,
       buttonText,
       link: normalizedLink,
-      image: form.image,
+      isActive: banner?.isActive ?? true,
+      imageFile,
     };
 
-    // TODO: Conectar con Server Action / R2 para guardar el banner y su imagen.
-    saveBanner(draft);
+    setIsSubmitting(true);
 
-    notify(
-      isEditing
-        ? "El banner ya muestra los cambios en el carrusel."
-        : "El banner se añadió al final del carrusel.",
-      { tone: "success", title: "Banner guardado" },
-    );
-    onClose();
+    try {
+      const result = await saveBannerAction(input);
+
+      if (!result.ok) {
+        if (result.fieldErrors) {
+          setErrors(result.fieldErrors as BannerErrors);
+        }
+
+        notify(result.message, {
+          tone: "error",
+          title: "No se pudo guardar el banner",
+        });
+        return;
+      }
+
+      notify(result.message, { tone: "success", title: "Banner guardado" });
+      router.refresh();
+      onClose();
+    } catch (error) {
+      console.error("Error al guardar el banner:", error);
+      notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        tone: "error",
+        title: "No se pudo guardar el banner",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -292,6 +315,7 @@ export function BannerFormDrawer({
             <ImageUploadField
               value={form.image}
               onChange={(image) => updateField("image", image)}
+              onFileChange={setImageFile}
               variant="banner"
               label="Imagen del banner"
               hint={imageHint}
@@ -305,21 +329,24 @@ export function BannerFormDrawer({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             className={buttonClasses("quiet", "md")}
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={isImageProcessing}
+            disabled={isImageProcessing || isSubmitting}
             className={buttonClasses("gold", "md")}
           >
             <Save aria-hidden="true" size={16} strokeWidth={1.6} />
-            {isImageProcessing
-              ? "Procesando imagen..."
-              : isEditing
-                ? "Guardar cambios"
-                : "Crear banner"}
+            {isSubmitting
+              ? "Guardando..."
+              : isImageProcessing
+                ? "Procesando imagen..."
+                : isEditing
+                  ? "Guardar cambios"
+                  : "Crear banner"}
           </button>
         </div>
       </form>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   Check,
   CircleDollarSign,
@@ -9,6 +10,7 @@ import {
   RefreshCw,
   Save,
 } from "lucide-react";
+import { saveSettingsAction } from "@/actions/settings";
 import {
   FormField,
   getFieldDescriptionId,
@@ -17,7 +19,6 @@ import settingsStyles from "@/components/admin/SettingsPanel.module.scss";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { formInputClasses } from "@/components/ui/formStyles";
 import { useToast } from "@/components/ui/Toast";
-import { useStore } from "@/context/StoreContext";
 import {
   CURRENCY_SYMBOLS,
   formatBaseAmount,
@@ -34,7 +35,7 @@ import {
   normalizeWhatsAppNumber,
 } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
-import type { Currency, StoreSettings } from "@/types";
+import type { Currency, Product, StoreSettings } from "@/types";
 
 interface SettingsFormState {
   currency: Currency;
@@ -66,10 +67,16 @@ const FIELD_IDS: Record<SettingsField, string> = {
   tiktokUrl: "settings-tiktok",
 };
 
-export function SettingsPanel() {
-  const { products, saveSettings, settings } = useStore();
+interface SettingsPanelProps {
+  settings: StoreSettings;
+  products: Product[];
+}
+
+export function SettingsPanel({ settings, products }: SettingsPanelProps) {
+  const router = useRouter();
   const { notify } = useToast();
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<SettingsErrors>({});
   const [form, setForm] = useState<SettingsFormState>({
     currency: settings.currency,
@@ -104,8 +111,12 @@ export function SettingsPanel() {
     ? `${exampleProduct.brand} ${exampleProduct.name}`
     : "un perfume de referencia";
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
 
     const nextErrors: SettingsErrors = {};
 
@@ -157,21 +168,45 @@ export function SettingsPanel() {
       tiktokUrl,
     };
 
-    // TODO: Conectar con Server Action para persistir tasa y configuración.
-    saveSettings(nextSettings);
-    setForm({
-      currency: nextSettings.currency,
-      exchangeRate: formatExchangeRate(exchangeRate),
-      whatsappNumber: nextSettings.whatsappNumber,
-      instagramUrl: nextSettings.instagramUrl,
-      tiktokUrl: nextSettings.tiktokUrl,
-    });
-    setErrors({});
+    setIsSubmitting(true);
 
-    notify(
-      "La tasa y los datos de contacto se guardaron. Los precios en Bs ya se recalcularon.",
-      { tone: "success", title: "Configuración actualizada" },
-    );
+    try {
+      const result = await saveSettingsAction(nextSettings);
+
+      if (!result.ok) {
+        if (result.fieldErrors) {
+          setErrors(result.fieldErrors as SettingsErrors);
+        }
+
+        notify(result.message, {
+          tone: "error",
+          title: "No se pudo guardar la configuración",
+        });
+        return;
+      }
+
+      setForm({
+        currency: result.data.currency,
+        exchangeRate: formatExchangeRate(result.data.exchangeRate),
+        whatsappNumber: result.data.whatsappNumber,
+        instagramUrl: result.data.instagramUrl,
+        tiktokUrl: result.data.tiktokUrl,
+      });
+      setErrors({});
+      notify(result.message, {
+        tone: "success",
+        title: "Configuración actualizada",
+      });
+      router.refresh();
+    } catch (error) {
+      console.error("Error al guardar la configuración:", error);
+      notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        tone: "error",
+        title: "No se pudo guardar la configuración",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const rateErrorId = getFieldDescriptionId(
@@ -215,9 +250,8 @@ export function SettingsPanel() {
           className={settingsStyles.demoIcon}
         />
         <p className={settingsStyles.demoText}>
-          Modo demostración: la configuración vive en este navegador. La tasa
-          se aplica al instante en el catálogo y en la bolsa; no necesitas
-          recargar la página.
+          Los cambios se guardan en PostgreSQL y se aplican al instante en el
+          catálogo, la bolsa y el pie de la tienda.
         </p>
       </div>
 
@@ -451,6 +485,7 @@ export function SettingsPanel() {
           </p>
           <button
             type="submit"
+            disabled={isSubmitting}
             className={buttonClasses(
               "gold",
               "lg",
@@ -458,7 +493,7 @@ export function SettingsPanel() {
             )}
           >
             <Save aria-hidden="true" size={16} strokeWidth={1.6} />
-            Guardar cambios
+            {isSubmitting ? "Guardando..." : "Guardar cambios"}
           </button>
         </div>
       </form>

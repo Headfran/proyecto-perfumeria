@@ -239,14 +239,6 @@
   color: $muted;
 }
 
-.limitNote {
-  margin-top: 0.5rem;
-  font-family: $font-sans;
-  font-size: 0.625rem;
-  line-height: 1.5;
-  color: rgba($gold-light, 0.7);
-}
-
 .removeButton {
   @include button-reset;
   display: inline-flex;

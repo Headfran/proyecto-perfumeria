@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Package,
   Pencil,
@@ -9,45 +10,50 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { deleteProductAction } from "@/actions/products";
 import { ProductFormDrawer } from "@/components/admin/ProductFormDrawer";
 import productStyles from "@/components/admin/ProductsPanel.module.scss";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
-import { useStore } from "@/context/StoreContext";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
 import { normalizeSearchText } from "@/lib/utils";
-import type { Product } from "@/types";
+import type { Category, Product, StoreSettings } from "@/types";
 
 type ProductEditor =
   | { mode: "create" }
   | { mode: "edit"; product: Product };
 
-function getStockBadge(stock: number): { label: string; className: string } {
-  if (stock <= 0) {
-    return {
-      label: "Agotado",
-      className: productStyles.stockOut,
-    };
-  }
-
-  if (stock <= 5) {
-    return {
-      label: `Stock bajo (${stock})`,
-      className: productStyles.stockLow,
-    };
-  }
-
-  return {
-    label: `${stock} unidades`,
-    className: productStyles.stockRegular,
-  };
+function getAvailabilityBadge(isAvailable: boolean): {
+  label: string;
+  className: string;
+} {
+  return isAvailable
+    ? {
+        label: "Disponible",
+        className: productStyles.availabilityIn,
+      }
+    : {
+        label: "Agotado",
+        className: productStyles.availabilityOut,
+      };
 }
 
-export function ProductsPanel() {
-  const { products, deleteProduct, settings } = useStore();
+interface ProductsPanelProps {
+  products: Product[];
+  categories: Category[];
+  settings: StoreSettings;
+}
+
+export function ProductsPanel({
+  products,
+  categories,
+  settings,
+}: ProductsPanelProps) {
+  const router = useRouter();
   const { notify } = useToast();
+  const [isPending, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState("");
   const [editor, setEditor] = useState<ProductEditor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
@@ -82,17 +88,35 @@ export function ProductsPanel() {
   const hasSearch = searchQuery.trim().length > 0;
 
   const handleDelete = () => {
-    if (!pendingDelete) {
+    if (!pendingDelete || isPending) {
       return;
     }
 
-    // TODO: Conectar con Server Action / R2 para eliminar el producto.
-    deleteProduct(pendingDelete.id);
-    notify(
-      `${pendingDelete.brand} ${pendingDelete.name} fue eliminado del catálogo.`,
-      { tone: "success", title: "Producto eliminado" },
-    );
-    setPendingDelete(null);
+    const target = pendingDelete;
+
+    startTransition(async () => {
+      try {
+        const result = await deleteProductAction(target.id);
+
+        if (!result.ok) {
+          notify(result.message, {
+            tone: "error",
+            title: "No se pudo eliminar el producto",
+          });
+          return;
+        }
+
+        notify(result.message, { tone: "success", title: "Producto eliminado" });
+        setPendingDelete(null);
+        router.refresh();
+      } catch (error) {
+        console.error("Error al eliminar el producto:", error);
+        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+          tone: "error",
+          title: "No se pudo eliminar el producto",
+        });
+      }
+    });
   };
 
   return (
@@ -214,7 +238,7 @@ export function ProductsPanel() {
                         Precio
                       </th>
                       <th scope="col" className={productStyles.th}>
-                        Stock
+                        Disponibilidad
                       </th>
                       <th
                         scope="col"
@@ -226,7 +250,9 @@ export function ProductsPanel() {
                   </thead>
                   <tbody className={productStyles.tbody}>
                     {filteredProducts.map((product) => {
-                      const stockBadge = getStockBadge(product.stock);
+                      const availabilityBadge = getAvailabilityBadge(
+                        product.isAvailable,
+                      );
 
                       return (
                         <tr key={product.id}>
@@ -281,9 +307,9 @@ export function ProductsPanel() {
                           </td>
                           <td className={productStyles.td}>
                             <span
-                              className={`${productStyles.stockBadge} ${stockBadge.className}`}
+                              className={`${productStyles.availabilityBadge} ${availabilityBadge.className}`}
                             >
-                              {stockBadge.label}
+                              {availabilityBadge.label}
                             </span>
                           </td>
                           <td className={productStyles.td}>
@@ -330,7 +356,9 @@ export function ProductsPanel() {
 
               <ul className={productStyles.mobileList}>
                 {filteredProducts.map((product) => {
-                  const stockBadge = getStockBadge(product.stock);
+                  const availabilityBadge = getAvailabilityBadge(
+                    product.isAvailable,
+                  );
 
                   return (
                     <li key={product.id}>
@@ -363,9 +391,9 @@ export function ProductsPanel() {
                               {product.category}
                             </span>
                             <span
-                              className={`${productStyles.stockBadge} ${stockBadge.className}`}
+                              className={`${productStyles.availabilityBadge} ${availabilityBadge.className}`}
                             >
-                              {stockBadge.label}
+                              {availabilityBadge.label}
                             </span>
                           </div>
                           <p className={productStyles.mobilePrice}>
@@ -426,6 +454,8 @@ export function ProductsPanel() {
         <ProductFormDrawer
           key={editor.mode === "edit" ? editor.product.id : "new"}
           product={editor.mode === "edit" ? editor.product : undefined}
+          categories={categories}
+          settings={settings}
           onClose={() => setEditor(null)}
         />
       ) : null}

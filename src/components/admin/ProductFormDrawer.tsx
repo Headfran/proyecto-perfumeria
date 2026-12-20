@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { Save, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { PackageX, Save, X } from "lucide-react";
+import { saveProductAction } from "@/actions/products";
 import {
   FormField,
   getFieldDescriptionId,
@@ -16,33 +18,35 @@ import {
   formSelectClasses,
   formTextareaClasses,
 } from "@/components/ui/formStyles";
-import { useStore } from "@/context/StoreContext";
 import {
   CURRENCY_SYMBOLS,
   formatBsAmount,
   toBs,
 } from "@/lib/currency";
 import { parseDecimalInput } from "@/lib/number";
-import {
-  PRODUCT_CATEGORIES,
-  type Product,
-  type ProductCategory,
-  type ProductDraft,
+import { cn } from "@/lib/utils";
+import type {
+  Category,
+  Product,
+  ProductInput,
+  StoreSettings,
 } from "@/types";
 
 interface ProductFormDrawerProps {
   product?: Product;
+  categories: Category[];
+  settings: StoreSettings;
   onClose: () => void;
 }
 
 interface ProductFormState {
   name: string;
   brand: string;
-  category: ProductCategory;
+  categoryId: string;
   family: string;
   sizeMl: string;
   price: string;
-  stock: string;
+  isAvailable: boolean;
   topNotes: string;
   heartNotes: string;
   baseNotes: string;
@@ -53,32 +57,29 @@ interface ProductFormState {
 type ValidatedField =
   | "name"
   | "brand"
-  | "category"
+  | "categoryId"
   | "family"
   | "sizeMl"
-  | "price"
-  | "stock";
+  | "price";
 
 type ProductErrors = Partial<Record<ValidatedField, string>>;
 
 const FIELD_ORDER: ValidatedField[] = [
   "name",
   "brand",
-  "category",
+  "categoryId",
   "family",
   "sizeMl",
   "price",
-  "stock",
 ];
 
 const FIELD_IDS: Record<ValidatedField, string> = {
   name: "product-name",
   brand: "product-brand",
-  category: "product-category",
+  categoryId: "product-category",
   family: "product-family",
   sizeMl: "product-size",
   price: "product-price",
-  stock: "product-stock",
 };
 
 function splitNotes(value: string): string[] {
@@ -90,22 +91,26 @@ function splitNotes(value: string): string[] {
 
 export function ProductFormDrawer({
   product,
+  categories,
+  settings,
   onClose,
 }: ProductFormDrawerProps) {
   const titleId = useId();
-  const { saveProduct, settings } = useStore();
+  const router = useRouter();
   const { notify } = useToast();
 
   const [isImageProcessing, setIsImageProcessing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<ProductErrors>({});
   const [form, setForm] = useState<ProductFormState>({
     name: product?.name ?? "",
     brand: product?.brand ?? "",
-    category: product?.category ?? "Dama",
+    categoryId: product?.categoryId ?? categories[0]?.id ?? "",
     family: product?.family ?? "",
     sizeMl: String(product?.sizeMl ?? 100),
     price: product ? String(product.price) : "",
-    stock: String(product?.stock ?? 10),
+    isAvailable: product?.isAvailable ?? true,
     topNotes: product?.notes.top.join(", ") ?? "",
     heartNotes: product?.notes.heart.join(", ") ?? "",
     baseNotes: product?.notes.base.join(", ") ?? "",
@@ -139,10 +144,10 @@ export function ProductFormDrawer({
         )} a la tasa actual.`
       : "Precio de venta por unidad.";
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (isImageProcessing) {
+    if (isImageProcessing || isSubmitting) {
       return;
     }
 
@@ -151,7 +156,6 @@ export function ProductFormDrawer({
     const family = form.family.trim();
     const sizeMl = parseDecimalInput(form.sizeMl);
     const price = parseDecimalInput(form.price);
-    const stock = parseDecimalInput(form.stock);
 
     const nextErrors: ProductErrors = {};
 
@@ -163,8 +167,11 @@ export function ProductFormDrawer({
       nextErrors.brand = "La marca es obligatoria.";
     }
 
-    if (!PRODUCT_CATEGORIES.includes(form.category)) {
-      nextErrors.category = "Selecciona una categoría.";
+    if (
+      !form.categoryId ||
+      !categories.some((category) => category.id === form.categoryId)
+    ) {
+      nextErrors.categoryId = "Selecciona una categoría.";
     }
 
     if (!family) {
@@ -182,11 +189,6 @@ export function ProductFormDrawer({
       nextErrors.price = "Ingresa un precio mayor que 0.";
     }
 
-    if (!Number.isInteger(stock) || stock < 0) {
-      nextErrors.stock =
-        "El stock debe ser un número entero mayor o igual a 0.";
-    }
-
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       const firstInvalid = FIELD_ORDER.find((field) => nextErrors[field]);
@@ -201,11 +203,11 @@ export function ProductFormDrawer({
       return;
     }
 
-    const draft: ProductDraft = {
+    const input: ProductInput = {
       id: product?.id,
       name,
       brand,
-      category: form.category,
+      categoryId: form.categoryId,
       family,
       notes: {
         top: splitNotes(form.topNotes),
@@ -215,20 +217,41 @@ export function ProductFormDrawer({
       description: form.description.trim(),
       sizeMl,
       price,
-      stock,
-      image: form.image,
+      isAvailable: form.isAvailable,
+      featured: product?.featured,
+      removeImage: form.image === "",
+      imageFile,
     };
 
-    // TODO: Conectar con Server Action / R2 para guardar el producto y su imagen.
-    saveProduct(draft);
+    setIsSubmitting(true);
 
-    notify(
-      isEditing
-        ? "Los cambios del producto ya están publicados."
-        : "El producto se añadió al catálogo.",
-      { tone: "success", title: "Catálogo actualizado" },
-    );
-    onClose();
+    try {
+      const result = await saveProductAction(input);
+
+      if (!result.ok) {
+        if (result.fieldErrors) {
+          setErrors(result.fieldErrors as ProductErrors);
+        }
+
+        notify(result.message, {
+          tone: "error",
+          title: "No se pudo guardar el producto",
+        });
+        return;
+      }
+
+      notify(result.message, { tone: "success", title: "Catálogo actualizado" });
+      router.refresh();
+      onClose();
+    } catch (error) {
+      console.error("Error al guardar el producto:", error);
+      notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        tone: "error",
+        title: "No se pudo guardar el producto",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -251,7 +274,7 @@ export function ProductFormDrawer({
             </h2>
             <p className={productFormStyles.headerDescription}>
               {isEditing
-                ? "Actualiza la ficha, el stock o la fotografía de esta fragancia."
+                ? "Actualiza la ficha, la disponibilidad o la fotografía de esta fragancia."
                 : "Completa la ficha de la fragancia. Podrás editarla cuando quieras."}
             </p>
           </div>
@@ -319,30 +342,39 @@ export function ProductFormDrawer({
               id="product-category"
               label="Categoría"
               required
-              error={errors.category}
+              error={errors.categoryId}
+              hint={
+                categories.length === 0
+                  ? "Crea primero una categoría desde la pestaña Categorías."
+                  : undefined
+              }
             >
               <select
                 id="product-category"
-                value={form.category}
+                value={form.categoryId}
                 onChange={(event) =>
-                  updateField(
-                    "category",
-                    event.target.value as ProductCategory,
-                  )
+                  updateField("categoryId", event.target.value)
                 }
                 required
-                aria-invalid={Boolean(errors.category)}
+                aria-invalid={Boolean(errors.categoryId)}
                 aria-describedby={getFieldDescriptionId(
                   "product-category",
-                  errors.category,
+                  errors.categoryId,
+                  categories.length === 0
+                    ? "Crea primero una categoría desde la pestaña Categorías."
+                    : undefined,
                 )}
-                className={formSelectClasses(Boolean(errors.category))}
+                className={formSelectClasses(Boolean(errors.categoryId))}
               >
-                {PRODUCT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
+                {categories.length === 0 ? (
+                  <option value="">Sin categorías</option>
+                ) : (
+                  categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))
+                )}
               </select>
             </FormField>
 
@@ -427,33 +459,55 @@ export function ProductFormDrawer({
               />
             </FormField>
 
-            <FormField
-              id="product-stock"
-              label="Stock disponible"
-              required
-              error={errors.stock}
-              hint="Usa 0 para marcarlo como agotado."
+            <fieldset
+              className={cn(
+                productFormStyles.availabilityField,
+                productFormStyles.fullWidth,
+              )}
             >
-              <input
-                id="product-stock"
-                type="text"
-                inputMode="numeric"
-                value={form.stock}
-                onChange={(event) =>
-                  updateField("stock", event.target.value)
-                }
-                placeholder="10"
-                autoComplete="off"
-                required
-                aria-invalid={Boolean(errors.stock)}
-                aria-describedby={getFieldDescriptionId(
-                  "product-stock",
-                  errors.stock,
-                  "Usa 0 para marcarlo como agotado.",
-                )}
-                className={formInputClasses(Boolean(errors.stock))}
-              />
-            </FormField>
+              <legend className={productFormStyles.legend}>
+                Disponibilidad
+              </legend>
+              <label
+                htmlFor="product-out-of-stock"
+                className={productFormStyles.availabilityToggle}
+              >
+                <input
+                  id="product-out-of-stock"
+                  type="checkbox"
+                  checked={!form.isAvailable}
+                  onChange={(event) =>
+                    updateField("isAvailable", !event.target.checked)
+                  }
+                  aria-describedby="product-out-of-stock-hint"
+                  className={productFormStyles.availabilityInput}
+                />
+                <span
+                  aria-hidden="true"
+                  className={productFormStyles.availabilityTrack}
+                >
+                  <span className={productFormStyles.availabilityThumb} />
+                </span>
+                <span className={productFormStyles.availabilityText}>
+                  <span className={productFormStyles.availabilityTitle}>
+                    <PackageX
+                      aria-hidden="true"
+                      size={15}
+                      strokeWidth={1.6}
+                    />
+                    Marcar como agotado
+                  </span>
+                  <span
+                    id="product-out-of-stock-hint"
+                    className={productFormStyles.availabilityHint}
+                  >
+                    {form.isAvailable
+                      ? "Disponible para la venta: los clientes pueden añadirlo a la bolsa."
+                      : "Se mostrará como «Agotado» en el catálogo y no se podrá añadir a la bolsa."}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
           </div>
 
           <fieldset className={productFormStyles.section}>
@@ -528,9 +582,10 @@ export function ProductFormDrawer({
             <ImageUploadField
               value={form.image}
               onChange={(image) => updateField("image", image)}
+              onFileChange={setImageFile}
               variant="product"
               label="Imagen del producto"
-              hint="JPG, PNG o WebP. Máximo 8 MB. Se recomienda una foto vertical (4:5)."
+              hint="JPG, PNG o WebP. Se optimiza a WebP (máx. 1200 px de ancho y menos de 1 MB). Se recomienda una foto vertical (4:5)."
               onProcessingChange={setIsImageProcessing}
             />
           </div>
@@ -540,21 +595,24 @@ export function ProductFormDrawer({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             className={buttonClasses("quiet", "md")}
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={isImageProcessing}
+            disabled={isImageProcessing || isSubmitting}
             className={buttonClasses("gold", "md")}
           >
             <Save aria-hidden="true" size={16} strokeWidth={1.6} />
-            {isImageProcessing
-              ? "Procesando imagen..."
-              : isEditing
-                ? "Guardar cambios"
-                : "Crear producto"}
+            {isSubmitting
+              ? "Guardando..."
+              : isImageProcessing
+                ? "Procesando imagen..."
+                : isEditing
+                  ? "Guardar cambios"
+                  : "Crear producto"}
           </button>
         </div>
       </form>

@@ -1,46 +1,86 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
+  Eye,
+  EyeOff,
   Images,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
+import {
+  deleteBannerAction,
+  moveBannerAction,
+  setBannerActiveAction,
+} from "@/actions/banners";
 import { BannerFormDrawer } from "@/components/admin/BannerFormDrawer";
 import bannersStyles from "@/components/admin/BannersPanel.module.scss";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
-import { useStore } from "@/context/StoreContext";
 import { cn } from "@/lib/utils";
-import type { Banner } from "@/types";
+import type { ActionResult, Banner } from "@/types";
 
 type BannerEditor =
   | { mode: "create" }
   | { mode: "edit"; banner: Banner };
 
-export function BannersPanel() {
-  const { banners, deleteBanner, moveBanner } = useStore();
+interface BannersPanelProps {
+  banners: Banner[];
+}
+
+export function BannersPanel({ banners }: BannersPanelProps) {
+  const router = useRouter();
   const { notify } = useToast();
+  const [isPending, startTransition] = useTransition();
   const [editor, setEditor] = useState<BannerEditor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Banner | null>(null);
+
+  const runAction = (
+    action: () => Promise<ActionResult<unknown>>,
+    onSuccess?: () => void,
+  ) => {
+    if (isPending) {
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await action();
+
+        if (!result.ok) {
+          notify(result.message, { tone: "error", title: "Banners" });
+          return;
+        }
+
+        onSuccess?.();
+        notify(result.message, { tone: "success", title: "Banners" });
+        router.refresh();
+      } catch (error) {
+        console.error("Error al actualizar los banners:", error);
+        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+          tone: "error",
+          title: "Banners",
+        });
+      }
+    });
+  };
 
   const handleDelete = () => {
     if (!pendingDelete) {
       return;
     }
 
-    // TODO: Conectar con Server Action / R2 para eliminar el banner.
-    deleteBanner(pendingDelete.id);
-    notify("El banner fue eliminado del carrusel.", {
-      tone: "success",
-      title: "Banner eliminado",
-    });
-    setPendingDelete(null);
+    const target = pendingDelete;
+    runAction(
+      () => deleteBannerAction(target.id),
+      () => setPendingDelete(null),
+    );
   };
 
   return (
@@ -51,7 +91,8 @@ export function BannersPanel() {
           <h1 className={bannersStyles.title}>Banners publicitarios</h1>
           <p className={bannersStyles.description}>
             Edita las piezas del carrusel principal, cambia su orden o añade
-            una nueva campaña. Los cambios se ven al instante en la tienda.
+            una nueva campaña. Solo los banners activos se muestran en la
+            tienda; los cambios se reflejan al instante.
           </p>
         </div>
 
@@ -113,6 +154,20 @@ export function BannersPanel() {
                     <div className={bannersStyles.itemTitleBlock}>
                       <p className={bannersStyles.itemLabel}>
                         Banner {String(index + 1).padStart(2, "0")}
+                        <span
+                          className={cn(
+                            bannersStyles.statusBadge,
+                            banner.isActive
+                              ? bannersStyles.statusActive
+                              : bannersStyles.statusInactive,
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={bannersStyles.statusDot}
+                          />
+                          {banner.isActive ? "Activo" : "Inactivo"}
+                        </span>
                       </p>
                       <h2 className={bannersStyles.itemTitle}>
                         {banner.title}
@@ -122,8 +177,10 @@ export function BannersPanel() {
                     <div className={bannersStyles.itemActions}>
                       <button
                         type="button"
-                        onClick={() => moveBanner(banner.id, -1)}
-                        disabled={isFirst}
+                        onClick={() =>
+                          runAction(() => moveBannerAction(banner.id, -1))
+                        }
+                        disabled={isFirst || isPending}
                         aria-label={`Mover ${banner.title} hacia arriba`}
                         title="Mover arriba"
                         className={buttonClasses("ghost", "iconSm")}
@@ -136,8 +193,10 @@ export function BannersPanel() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => moveBanner(banner.id, 1)}
-                        disabled={isLast}
+                        onClick={() =>
+                          runAction(() => moveBannerAction(banner.id, 1))
+                        }
+                        disabled={isLast || isPending}
                         aria-label={`Mover ${banner.title} hacia abajo`}
                         title="Mover abajo"
                         className={buttonClasses("ghost", "iconSm")}
@@ -155,10 +214,49 @@ export function BannersPanel() {
                       <button
                         type="button"
                         onClick={() =>
+                          runAction(() =>
+                            setBannerActiveAction(
+                              banner.id,
+                              !banner.isActive,
+                            ),
+                          )
+                        }
+                        disabled={isPending}
+                        aria-label={
+                          banner.isActive
+                            ? `Desactivar ${banner.title}`
+                            : `Activar ${banner.title}`
+                        }
+                        aria-pressed={banner.isActive}
+                        title={
+                          banner.isActive
+                            ? "Desactivar (ocultar del carrusel)"
+                            : "Activar en el carrusel"
+                        }
+                        className={buttonClasses("ghost", "iconSm")}
+                      >
+                        {banner.isActive ? (
+                          <Eye
+                            aria-hidden="true"
+                            size={16}
+                            strokeWidth={1.5}
+                          />
+                        ) : (
+                          <EyeOff
+                            aria-hidden="true"
+                            size={16}
+                            strokeWidth={1.5}
+                          />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
                           setEditor({ mode: "edit", banner })
                         }
                         aria-label={`Editar ${banner.title}`}
                         title="Editar"
+                        disabled={isPending}
                         className={buttonClasses("ghost", "iconSm")}
                       >
                         <Pencil
@@ -172,6 +270,7 @@ export function BannersPanel() {
                         onClick={() => setPendingDelete(banner)}
                         aria-label={`Eliminar ${banner.title}`}
                         title="Eliminar"
+                        disabled={isPending}
                         className={buttonClasses("ghostDanger", "iconSm")}
                       >
                         <Trash2
@@ -226,7 +325,7 @@ export function BannersPanel() {
       {pendingDelete ? (
         <ConfirmDialog
           title="Eliminar banner"
-          description={`El banner “${pendingDelete.title}” desaparecerá del carrusel. Si es el único, la portada mostrará el diseño editorial de respaldo.`}
+          description={`El banner “${pendingDelete.title}” desaparecerá del carrusel y su imagen se eliminará de R2. Esta acción no se puede deshacer.`}
           confirmLabel="Eliminar banner"
           onCancel={() => setPendingDelete(null)}
           onConfirm={handleDelete}

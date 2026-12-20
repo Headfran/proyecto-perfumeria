@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { Cinzel, Cormorant_Garamond, Montserrat } from "next/font/google";
 import "@/styles/globals.scss";
 import { BRAND } from "@/lib/brand";
-import { StoreProvider } from "@/context/StoreContext";
 import { ToastProvider } from "@/components/ui/Toast";
 
 const cormorant = Cormorant_Garamond({
@@ -90,9 +89,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <body>
-        <ToastProvider>
-          <StoreProvider>{children}</StoreProvider>
-        </ToastProvider>
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

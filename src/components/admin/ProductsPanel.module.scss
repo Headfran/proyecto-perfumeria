@@ -325,7 +325,7 @@
   color: $muted;
 }
 
-.stockBadge {
+.availabilityBadge {
   display: inline-flex;
   border: 1px solid;
   padding: 0.25rem 0.625rem;
@@ -337,22 +337,16 @@
   text-transform: uppercase;
 }
 
-.stockOut {
+.availabilityOut {
   border-color: rgba($color-danger, 0.25);
   background-color: rgba(239, 68, 68, 0.05);
   color: $color-danger;
 }
 
-.stockLow {
+.availabilityIn {
   border-color: rgba($gold, 0.2);
   background-color: rgba($gold, 0.05);
   color: $gold-light;
-}
-
-.stockRegular {
-  border-color: rgba($gold, 0.1);
-  background-color: rgba($background, 0.3);
-  color: $muted;
 }
 
 .actionsCell {

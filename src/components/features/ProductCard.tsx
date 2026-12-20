@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { Check, ChevronRight, ShoppingBag } from "lucide-react";
+import { ChevronRight, ShoppingBag } from "lucide-react";
 import cardStyles from "@/components/features/ProductCard.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useToast } from "@/components/ui/Toast";
@@ -21,9 +21,7 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
 
   const cartQuantity =
     cartLines.find((line) => line.productId === product.id)?.quantity ?? 0;
-  const isOutOfStock = product.stock <= 0;
-  const isMaxedInCart = cartQuantity >= product.stock;
-  const lowStock = product.stock > 0 && product.stock <= 5;
+  const isOutOfStock = !product.isAvailable;
   const basePrice = formatBaseAmount(product.price, settings.currency);
   const bsPrice = formatBsAmount(
     toBs(product.price, settings.exchangeRate),
@@ -77,36 +75,21 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
             <span className={cn(cardStyles.badge, cardStyles.badgeOut)}>
               Agotado
             </span>
-          ) : lowStock ? (
-            <span className={cn(cardStyles.badge, cardStyles.badgeLow)}>
-              Últimas {product.stock}
-            </span>
           ) : null}
         </div>
 
         <button
           type="button"
           onClick={handleAdd}
-          disabled={isOutOfStock || isMaxedInCart}
+          disabled={isOutOfStock}
           aria-label={
             isOutOfStock
               ? `${product.name} está agotado`
-              : isMaxedInCart
-                ? `${product.name}: ya tienes todas las unidades disponibles en tu bolsa`
-                : `Añadir ${product.name} a la bolsa`
-          }
-          title={
-            isMaxedInCart && !isOutOfStock
-              ? "Ya tienes todas las unidades disponibles en tu bolsa"
-              : undefined
+              : `Añadir ${product.name} a la bolsa`
           }
           className={cardStyles.addButton}
         >
-          {isMaxedInCart && !isOutOfStock ? (
-            <Check aria-hidden="true" size={18} strokeWidth={1.8} />
-          ) : (
-            <ShoppingBag aria-hidden="true" size={18} strokeWidth={1.6} />
-          )}
+          <ShoppingBag aria-hidden="true" size={18} strokeWidth={1.6} />
         </button>
       </div>
 
