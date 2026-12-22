@@ -1,0 +1,131 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background-color: rgba($background, 0.97);
+  color: $foreground;
+
+  &::backdrop {
+    background-color: rgba(0, 0, 0, 0.9);
+  }
+
+  &[open] {
+    animation: lightbox-in 250ms ease-out;
+  }
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.image {
+  display: block;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 4rem 0.75rem 5rem;
+  object-fit: contain;
+  cursor: zoom-in;
+  user-select: none;
+}
+
+.imageZoomed {
+  display: block;
+  flex-shrink: 0;
+  width: 250%;
+  max-width: none;
+  height: auto;
+  cursor: zoom-out;
+  user-select: none;
+
+  @include md {
+    width: 200%;
+  }
+}
+
+.close {
+  @include button-reset;
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: 0.75rem;
+  z-index: 5;
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba($gold, 0.4);
+  border-radius: $radius-pill;
+  background-color: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(10px);
+  color: $gold-light;
+  transition:
+    background-color $transition-base,
+    border-color $transition-base;
+
+  &:hover {
+    border-color: $gold;
+    background-color: rgba($gold, 0.15);
+  }
+
+  @include focus-ring(2px);
+}
+
+.toolbar {
+  position: absolute;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  border: 1px solid rgba($gold, 0.3);
+  border-radius: $radius-pill;
+  background-color: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(10px);
+  transform: translateX(-50%);
+}
+
+.hint {
+  @include eyebrow(0.625rem, 0.16em);
+  white-space: nowrap;
+  color: $muted;
+}
+
+.zoomToggle {
+  @include button-reset;
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-pill;
+  background: linear-gradient(135deg, $gold-dark, $gold 50%, $gold-light);
+  color: $obsidian;
+  transition: filter $transition-base;
+
+  &:hover {
+    filter: brightness(1.12);
+  }
+
+  @include focus-ring(2px);
+}
