@@ -112,7 +112,7 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
         <p className={cardStyles.meta}>
           {product.sizeMl} ml
           <span aria-hidden="true" className={cardStyles.metaDot} />
-          {product.family}
+          <span className={cardStyles.family}>{product.family}</span>
         </p>
 
         <p className={cardStyles.description}>{product.description}</p>

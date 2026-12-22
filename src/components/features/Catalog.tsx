@@ -94,6 +94,7 @@ export function Catalog() {
           key={selectedProduct.id}
           product={selectedProduct}
           onClose={() => setSelectedProductId(null)}
+          onSelectProduct={setSelectedProductId}
         />
       ) : null}
     </section>

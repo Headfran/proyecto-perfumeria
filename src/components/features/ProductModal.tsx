@@ -1,27 +1,46 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Expand, MessageCircle, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import modalStyles from "@/components/features/ProductModal.module.scss";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { LuxeDialog } from "@/components/ui/LuxeDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/context/StoreContext";
+import { BRAND } from "@/lib/brand";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
+import { buildWhatsAppContactUrl } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
 
 interface ProductModalProps {
   product: Product;
   onClose: () => void;
+  /** Abre otra fragancia desde la sección "Fragancias similares". */
+  onSelectProduct?: (productId: string) => void;
 }
 
-export function ProductModal({ product, onClose }: ProductModalProps) {
+// Misma categoría pesa más que la misma familia olfativa
+function similarityScore(candidate: Product, current: Product): number {
+  return (
+    (candidate.category === current.category ? 2 : 0) +
+    (candidate.family === current.family ? 1 : 0)
+  );
+}
+
+export function ProductModal({
+  product,
+  onClose,
+  onSelectProduct,
+}: ProductModalProps) {
   const titleId = useId();
-  const { addToCart, cartLines, openCart, settings } = useStore();
+  const similarId = useId();
+  const { addToCart, cartLines, openCart, products, settings } = useStore();
   const { notify } = useToast();
   const [quantity, setQuantity] = useState(1);
+  const [isImageOpen, setIsImageOpen] = useState(false);
 
   const cartQuantity =
     cartLines.find((line) => line.productId === product.id)?.quantity ?? 0;
@@ -29,6 +48,18 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
   const canAdd = product.isAvailable;
   const total = product.price * quantity;
   const totalBs = toBs(total, settings.exchangeRate);
+
+  const similarProducts = products
+    .filter((item) => item.id !== product.id)
+    .sort((a, b) => similarityScore(b, product) - similarityScore(a, product))
+    .slice(0, 4);
+
+  const contactBase = buildWhatsAppContactUrl(settings.whatsappNumber);
+  const contactUrl = contactBase
+    ? `${contactBase}?text=${encodeURIComponent(
+        `Hola ${BRAND.name}, me interesa ${product.brand} ${product.name} (${product.sizeMl} ml). Cantidad: ${quantity}.`,
+      )}`
+    : null;
 
   const noteGroups = [
     { label: "Salida", values: product.notes.top },
@@ -75,6 +106,21 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
             fallbackLabel="Fragancia"
           />
           <div aria-hidden="true" className={modalStyles.imageShade} />
+
+          {product.image ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsImageOpen(true)}
+                aria-label={`Ampliar imagen de ${product.name}`}
+                className={modalStyles.zoomButton}
+              />
+              <span aria-hidden="true" className={modalStyles.zoomHint}>
+                <Expand size={14} strokeWidth={1.6} />
+                Ampliar
+              </span>
+            </>
+          ) : null}
           <div className={modalStyles.imageBrand}>
             <span aria-hidden="true" className={modalStyles.imageBrandLine} />
             <span className={modalStyles.imageBrandText}>{product.brand}</span>
@@ -197,6 +243,28 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
               </button>
             </div>
 
+            {contactUrl ? (
+              <div className={modalStyles.contactRow}>
+                <a
+                  href={contactUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClasses(
+                    "outline",
+                    "md",
+                    modalStyles.contactButton,
+                  )}
+                >
+                  <MessageCircle
+                    aria-hidden="true"
+                    size={14}
+                    strokeWidth={1.6}
+                  />
+                  Contactar por WhatsApp
+                </a>
+              </div>
+            ) : null}
+
             <div className={modalStyles.totalRow}>
               <span className={modalStyles.totalLabel}>
                 Total de tu selección
@@ -213,6 +281,48 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
           </div>
         </div>
       </div>
+
+      {similarProducts.length > 0 && onSelectProduct ? (
+        <section aria-labelledby={similarId} className={modalStyles.similar}>
+          <h3 id={similarId} className={modalStyles.similarTitle}>
+            Fragancias similares
+          </h3>
+          <ul className={modalStyles.similarList}>
+            {similarProducts.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectProduct(item.id)}
+                  aria-label={`Ver ${item.brand} ${item.name}`}
+                  className={modalStyles.similarCard}
+                >
+                  <span className={modalStyles.similarMedia}>
+                    <MediaImage
+                      src={item.image}
+                      alt=""
+                      sizes="(min-width: 768px) 20vw, 45vw"
+                      fallbackLabel="Fragancia"
+                    />
+                  </span>
+                  <span className={modalStyles.similarName}>{item.name}</span>
+                  <span className={modalStyles.similarBrand}>{item.brand}</span>
+                  <span className={modalStyles.similarPrice}>
+                    {formatBaseAmount(item.price, settings.currency)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {isImageOpen ? (
+        <ImageLightbox
+          src={product.image}
+          alt={`${product.brand} ${product.name}, ${product.sizeMl} ml`}
+          onClose={() => setIsImageOpen(false)}
+        />
+      ) : null}
     </LuxeDialog>
   );
 }
