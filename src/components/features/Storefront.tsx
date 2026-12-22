@@ -2,7 +2,6 @@
 
 import { CartDrawer } from "@/components/features/CartDrawer";
 import { Catalog } from "@/components/features/Catalog";
-import { GoldWaves } from "@/components/features/GoldWaves";
 import { HeroCarousel } from "@/components/features/HeroCarousel";
 import { SiteFooter } from "@/components/features/SiteFooter";
 import { SiteHeader } from "@/components/features/SiteHeader";
@@ -19,8 +18,6 @@ export function Storefront() {
 
       <main id="inicio" className={storefrontStyles.main}>
         <HeroCarousel />
-
-        <GoldWaves />
 
         <Catalog />
       </main>

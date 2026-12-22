@@ -2,9 +2,11 @@
   position: sticky;
   top: 0;
   z-index: $z-header;
-  border-bottom: 1px solid rgba($gold, 0.2);
-  background-color: rgba($background, 0.9);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  border-bottom: 1px solid rgba($gold, 0.35);
+  background-color: rgba($background, 0.92);
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba($gold-light, 0.12);
   backdrop-filter: blur(12px);
 }
 
@@ -59,34 +61,69 @@
   align-items: center;
   justify-content: center;
   padding: 0.25rem;
-  color: rgba($gold, 0.7);
+  color: $gold-light;
+  filter: drop-shadow(0 0 6px rgba($gold, 0.35));
   transform: translateY(-50%);
-  transition: color $transition-base;
+  transition:
+    color $transition-base,
+    filter $transition-base;
 
   &:hover {
-    color: $gold-light;
+    color: #fff3c4;
+    filter: drop-shadow(0 0 8px rgba($gold-light, 0.55));
   }
 }
 
 .searchInput {
   width: 100%;
-  height: 2.25rem;
+  height: 2.375rem;
   padding: 0 2.25rem 0 2.5rem;
-  border: 1px solid rgba($gold, 0.25);
+  border: 1px solid transparent;
   border-radius: $radius-pill;
-  background-color: rgba($charcoal, 0.8);
+  background:
+    linear-gradient(180deg, rgba($charcoal, 0.94), rgba($obsidian, 0.94)) padding-box,
+    linear-gradient(
+      135deg,
+      rgba($gold-dark, 0.8),
+      rgba($gold-light, 1) 48%,
+      rgba($gold, 0.85)
+    ) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba($gold-light, 0.2),
+    0 4px 16px rgba(0, 0, 0, 0.45),
+    0 0 14px rgba($gold, 0.16);
   color: $foreground;
   font-family: $font-sans;
   font-size: 0.8125rem;
-  transition: border-color $transition-base;
+  transition:
+    box-shadow $transition-base,
+    background $transition-base;
 
   &::placeholder {
-    color: rgba($muted, 0.7);
+    color: rgba($gold-light, 0.58);
+  }
+
+  &:hover {
+    box-shadow:
+      inset 0 1px 0 rgba($gold-light, 0.3),
+      0 6px 20px rgba(0, 0, 0, 0.5),
+      0 0 20px rgba($gold, 0.28);
   }
 
   &:focus {
     outline: none;
-    border-color: $gold;
+    background:
+      linear-gradient(180deg, rgba($charcoal, 0.98), rgba($obsidian, 0.98)) padding-box,
+      linear-gradient(
+        135deg,
+        $gold,
+        #fff3c4 50%,
+        $gold
+      ) border-box;
+    box-shadow:
+      inset 0 1px 0 rgba(#fff3c4, 0.35),
+      0 0 0 3px rgba($gold, 0.2),
+      0 0 24px rgba($gold-light, 0.34);
   }
 
   &::-webkit-search-cancel-button {
@@ -103,7 +140,7 @@
   justify-content: center;
   padding: 0.25rem;
   border-radius: $radius-pill;
-  color: $muted;
+  color: rgba($gold-light, 0.7);
   transform: translateY(-50%);
   transition: color $transition-base;
 
@@ -131,14 +168,14 @@
   align-items: center;
   justify-content: center;
   border-radius: $radius-pill;
-  color: rgba($gold, 0.7);
+  color: rgba($gold-light, 0.8);
   transition:
     background-color $transition-base,
     color $transition-base;
 
   &:hover {
-    background-color: rgba($gold, 0.1);
-    color: $gold-light;
+    background-color: rgba($gold, 0.14);
+    color: #fff3c4;
   }
 }
 
@@ -147,7 +184,7 @@
   width: 1px;
   height: 1.5rem;
   margin-inline: 0.25rem;
-  background-color: rgba($gold, 0.15);
+  background-color: rgba($gold, 0.3);
 
   @include sm {
     display: block;
@@ -160,18 +197,21 @@
   align-items: center;
   gap: 0.5rem;
   padding-inline: 0.875rem;
-  border: 1px solid rgba($gold, 0.4);
+  border: 1px solid rgba($gold-light, 0.65);
   border-radius: $radius-pill;
-  background-color: rgba($charcoal, 0.8);
+  background-color: rgba($charcoal, 0.9);
+  box-shadow: 0 0 12px rgba($gold, 0.14);
   color: $gold-light;
   transition:
     background-color $transition-base,
     border-color $transition-base,
+    box-shadow $transition-base,
     transform $transition-fast;
 
   &:hover {
-    border-color: $gold;
-    background-color: rgba($gold, 0.1);
+    border-color: $gold-light;
+    background-color: rgba($gold, 0.14);
+    box-shadow: 0 0 18px rgba($gold, 0.28);
   }
 
   &:active {
@@ -217,7 +257,7 @@
 }
 
 .mobileSearchBar {
-  border-top: 1px solid rgba($gold, 0.15);
+  border-top: 1px solid rgba($gold, 0.25);
   padding: 0.5rem 1.25rem;
 
   @include sm {
