@@ -36,7 +36,10 @@ interface ImageUploadFieldProps {
 }
 
 const DEFAULT_HINT =
-  "JPG, PNG o WebP. Se optimiza a WebP (< 1 MB) antes de guardarse en este navegador.";
+  "JPG, PNG, WebP o HEIC. Se optimiza a WebP (< 1 MB) antes de subirse.";
+
+const ACCEPTED_IMAGE_TYPES =
+  "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -57,6 +60,18 @@ function readAsDataUrl(file: File): Promise<string> {
       );
 
     reader.readAsDataURL(file);
+  });
+}
+
+/** Deja pintar el estado "Optimizando" antes del trabajo pesado de la foto. */
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => resolve());
+      return;
+    }
+
+    setTimeout(resolve, 0);
   });
 }
 
@@ -82,6 +97,9 @@ export function ImageUploadField({
     onProcessingChange?.(true);
 
     try {
+      // En móvil conviene repintar el spinner antes de decodificar la foto.
+      await yieldToBrowser();
+
       // Obligatorio: toda foto se redimensiona y convierte a WebP (< 1 MB)
       // antes de guardarla o enviarla al servidor.
       const compressed =
@@ -179,7 +197,7 @@ export function ImageUploadField({
         <input
           id={inputId}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={ACCEPTED_IMAGE_TYPES}
           onChange={handleInputChange}
           disabled={isProcessing}
           aria-invalid={Boolean(displayError)}
@@ -331,7 +349,7 @@ export function ImageUploadField({
                 : "Haz clic o arrastra una imagen aquí"}
             </span>
             <span className={uploadStyles.dropHint}>
-              JPG, PNG o WebP · salida WebP
+              JPG, PNG, WebP o HEIC · salida WebP
             </span>
           </label>
         )}
