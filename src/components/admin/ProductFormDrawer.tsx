@@ -23,6 +23,11 @@ import {
   formatBsAmount,
   toBs,
 } from "@/lib/currency";
+import {
+  MAX_IMAGE_FILE_SIZE,
+  formatImageSize,
+  isAllowedImageMimeType,
+} from "@/lib/imageRules";
 import { parseDecimalInput } from "@/lib/number";
 import { cn } from "@/lib/utils";
 import type {
@@ -62,7 +67,7 @@ type ValidatedField =
   | "sizeMl"
   | "price";
 
-type ProductErrors = Partial<Record<ValidatedField, string>>;
+type ProductErrors = Partial<Record<ValidatedField | "image", string>>;
 
 const FIELD_ORDER: ValidatedField[] = [
   "name",
@@ -103,6 +108,7 @@ export function ProductFormDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<ProductErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>({
     name: product?.name ?? "",
     brand: product?.brand ?? "",
@@ -126,9 +132,9 @@ export function ProductFormDrawer({
   ) => {
     setForm((previous) => ({ ...previous, [field]: value }));
 
-    const errorKey = field as ValidatedField;
+    if (field === "image" || FIELD_ORDER.includes(field as ValidatedField)) {
+      const errorKey = field as ValidatedField | "image";
 
-    if (FIELD_ORDER.includes(errorKey)) {
       setErrors((previous) => ({
         ...previous,
         [errorKey]: undefined,
@@ -150,6 +156,8 @@ export function ProductFormDrawer({
     if (isImageProcessing || isSubmitting) {
       return;
     }
+
+    setSubmitError(null);
 
     const name = form.name.trim();
     const brand = form.brand.trim();
@@ -187,6 +195,15 @@ export function ProductFormDrawer({
 
     if (!Number.isFinite(price) || price <= 0) {
       nextErrors.price = "Ingresa un precio mayor que 0.";
+    }
+
+    if (imageFile) {
+      if (!isAllowedImageMimeType(imageFile.type.toLowerCase())) {
+        nextErrors.image =
+          "La imagen optimizada no tiene un formato válido. Vuelve a seleccionarla.";
+      } else if (imageFile.size > MAX_IMAGE_FILE_SIZE) {
+        nextErrors.image = `La imagen optimizada pesa ${formatImageSize(imageFile.size)} y supera el límite de 1 MB. Selecciona la foto de nuevo.`;
+      }
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -233,6 +250,9 @@ export function ProductFormDrawer({
           setErrors(result.fieldErrors as ProductErrors);
         }
 
+        // El diálogo usa la capa superior del navegador: el toast quedaría
+        // detrás del backdrop. El error también debe verse dentro del modal.
+        setSubmitError(result.message);
         notify(result.message, {
           tone: "error",
           title: "No se pudo guardar el producto",
@@ -245,7 +265,10 @@ export function ProductFormDrawer({
       onClose();
     } catch (error) {
       console.error("Error al guardar el producto:", error);
-      notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+      const message =
+        "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
+      setSubmitError(message);
+      notify(message, {
         tone: "error",
         title: "No se pudo guardar el producto",
       });
@@ -585,11 +608,18 @@ export function ProductFormDrawer({
               onFileChange={setImageFile}
               variant="product"
               label="Imagen del producto"
-              hint="JPG, PNG o WebP. Se optimiza a WebP (máx. 1200 px de ancho y menos de 1 MB). Se recomienda una foto vertical (4:5)."
+              hint="JPG, PNG, WebP o HEIC. Se optimiza a WebP (máx. 1200 px de ancho y menos de 1 MB). Se recomienda una foto vertical (4:5)."
+              error={errors.image}
               onProcessingChange={setIsImageProcessing}
             />
           </div>
         </div>
+
+        {submitError ? (
+          <p role="alert" className={productFormStyles.submitError}>
+            {submitError}
+          </p>
+        ) : null}
 
         <div className={productFormStyles.footer}>
           <button

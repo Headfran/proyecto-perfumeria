@@ -32,29 +32,6 @@
   color: $muted;
 }
 
-.demoNotice {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  border: 1px solid rgba($gold, 0.15);
-  background-color: rgba($surface, 0.5);
-  padding: 1rem;
-}
-
-.demoIcon {
-  flex-shrink: 0;
-  margin-top: 0.125rem;
-  color: $gold-light;
-}
-
-.demoText {
-  font-family: $font-sans;
-  font-size: 0.6875rem;
-  line-height: 1.6;
-  color: $muted;
-}
-
 .form {
   margin-top: 2rem;
 }

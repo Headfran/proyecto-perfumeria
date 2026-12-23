@@ -186,11 +186,6 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
               </div>
 
               <div className={adminStyles.topbarActions}>
-                <span className={adminStyles.demoChip}>
-                  <span aria-hidden="true" className={adminStyles.demoDot} />
-                  Datos reales
-                </span>
-
                 <div className={adminStyles.mobileActions}>
                   <Link
                     href="/"

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   CircleDollarSign,
-  Info,
   MessageCircle,
   RefreshCw,
   Save,
@@ -241,19 +240,6 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
           guardar.
         </p>
       </header>
-
-      <div className={settingsStyles.demoNotice}>
-        <Info
-          aria-hidden="true"
-          size={16}
-          strokeWidth={1.5}
-          className={settingsStyles.demoIcon}
-        />
-        <p className={settingsStyles.demoText}>
-          Los cambios se guardan en PostgreSQL y se aplican al instante en el
-          catálogo, la bolsa y el pie de la tienda.
-        </p>
-      </div>
 
       <form onSubmit={handleSubmit} noValidate className={settingsStyles.form}>
         <div className={settingsStyles.grid}>
