@@ -7,7 +7,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { X, ZoomIn, ZoomOut } from "lucide-react";
+import { X } from "lucide-react";
 import styles from "@/components/ui/ImageLightbox.module.scss";
 
 interface ImageLightboxProps {
@@ -190,24 +190,6 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
       >
         <X aria-hidden="true" size={18} strokeWidth={1.6} />
       </button>
-
-      <div className={styles.toolbar}>
-        <span className={styles.hint}>
-          {zoomed ? "Desliza para mover" : "Toca para acercar"}
-        </span>
-        <button
-          type="button"
-          onClick={() => (zoomed ? setZoomed(false) : zoomIn(0.5, 0.5))}
-          aria-label={zoomed ? "Alejar imagen" : "Acercar imagen"}
-          className={styles.zoomToggle}
-        >
-          {zoomed ? (
-            <ZoomOut aria-hidden="true" size={18} strokeWidth={1.6} />
-          ) : (
-            <ZoomIn aria-hidden="true" size={18} strokeWidth={1.6} />
-          )}
-        </button>
-      </div>
     </dialog>
   );
 }
