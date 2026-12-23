@@ -1,3 +1,8 @@
+/* Contiene al input oculto para que el panel no salte al enfocarlo */
+.root {
+  position: relative;
+}
+
 .srOnly {
   @include visually-hidden;
 }

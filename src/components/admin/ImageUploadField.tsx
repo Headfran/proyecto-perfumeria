@@ -164,7 +164,7 @@ export function ImageUploadField({
       : 0;
 
   return (
-    <div>
+    <div className={uploadStyles.root}>
       <div className={uploadStyles.labelRow}>
         <label htmlFor={inputId} className={formLabelClasses}>
           {label}
