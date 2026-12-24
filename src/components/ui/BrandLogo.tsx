@@ -11,6 +11,12 @@ interface BrandLogoProps {
   showMark?: boolean;
 }
 
+const MARK_SIZE = {
+  sm: { width: 40, height: 47 },
+  md: { width: 48, height: 56 },
+  lg: { width: 64, height: 75 },
+} as const;
+
 export function BrandLogo({
   className,
   size = "md",
@@ -23,8 +29,8 @@ export function BrandLogo({
         <Image
           src="/images/logo-mark.jpg"
           alt=""
-          width={240}
-          height={280}
+          width={MARK_SIZE[size].width}
+          height={MARK_SIZE[size].height}
           quality={95}
           className={styles.mark}
         />

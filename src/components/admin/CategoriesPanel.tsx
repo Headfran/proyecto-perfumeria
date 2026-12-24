@@ -168,12 +168,6 @@ export function CategoriesPanel({
             <span className={categoriesStyles.eyebrow}>Catálogo</span>
           </p>
           <h1 className={categoriesStyles.title}>Líneas del catálogo</h1>
-          <p className={categoriesStyles.description}>
-            Crea, renombra, reordena o elimina las categorías que alimentan los
-            filtros de la tienda y el selector de producto. Una categoría con
-            productos asociados no se puede eliminar. Cada categoría nueva se
-            crea automáticamente con las subcategorías Dama y Caballero.
-          </p>
         </div>
       </header>
 

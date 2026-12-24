@@ -211,10 +211,6 @@ export function ProductsPanel({
               ) : null}
             </div>
 
-            <p className={productStyles.count}>
-              Mostrando {filteredProducts.length} de {products.length}{" "}
-              {products.length === 1 ? "producto" : "productos"}
-            </p>
           </div>
 
           {filteredProducts.length === 0 ? (

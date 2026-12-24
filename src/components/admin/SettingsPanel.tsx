@@ -234,11 +234,11 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
       <header>
         <p className={settingsStyles.eyebrowLabel}>Configuración</p>
         <h1 className={settingsStyles.title}>Tasa de cambio y moneda</h1>
-        <p className={settingsStyles.description}>
+        {/* <p className={settingsStyles.description}>
           Define la moneda base, la tasa del día y los canales de contacto. Los
           precios en bolívares del catálogo y de la bolsa se recalculan al
           guardar.
-        </p>
+        </p> */}
       </header>
 
       <form onSubmit={handleSubmit} noValidate className={settingsStyles.form}>
