@@ -17,6 +17,11 @@
   @include md {
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
+  }
+
+  @include lg {
+    flex-wrap: nowrap;
   }
 }
 
@@ -25,12 +30,19 @@
   width: 100%;
 
   @include md {
+    max-width: none;
+    flex: 1 1 16rem;
+  }
+
+  @include lg {
     max-width: 26rem;
+    flex-grow: 0;
   }
 }
 
 .searchIcon,
-.sortIcon {
+.sortIcon,
+.subcategoryIcon {
   position: absolute;
   top: 50%;
   left: 1rem;
@@ -41,7 +53,8 @@
 
 // Campos con línea dorada fina; 16px en celular evita el zoom de iOS
 .searchInput,
-.sortSelect {
+.sortSelect,
+.subcategorySelect {
   width: 100%;
   height: 2.75rem;
   border: 1px solid rgba($gold, 0.25);
@@ -96,16 +109,19 @@
   @include focus-ring(0);
 }
 
-.sortWrap {
+.sortWrap,
+.subcategoryWrap {
   position: relative;
   width: 100%;
 
   @include md {
-    width: 14rem;
+    width: 13rem;
+    flex: 0 0 13rem;
   }
 }
 
-.sortSelect {
+.sortSelect,
+.subcategorySelect {
   appearance: none;
   padding: 0 2.5rem;
   cursor: pointer;
@@ -114,9 +130,15 @@
     background-color: $charcoal;
     color: $foreground;
   }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
 }
 
-.sortChevron {
+.sortChevron,
+.subcategoryChevron {
   position: absolute;
   top: 50%;
   right: 1rem;

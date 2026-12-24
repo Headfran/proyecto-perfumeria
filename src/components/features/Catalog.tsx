@@ -9,6 +9,7 @@ import { ProductModal } from "@/components/features/ProductModal";
 import catalogStyles from "@/components/features/Catalog.module.scss";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { cn } from "@/lib/utils";
+import { CATALOG_ALL_SUBCATEGORY } from "@/types";
 
 export function Catalog() {
   const filters = useCatalogFilters();
@@ -20,6 +21,12 @@ export function Catalog() {
     filters.allProducts.find(
       (product) => product.id === selectedProductId,
     ) ?? null;
+  const activeSubcategoryName =
+    filters.activeSubcategory !== CATALOG_ALL_SUBCATEGORY
+      ? filters.subcategories.find(
+          (option) => option.slug === filters.activeSubcategory,
+        )?.name
+      : null;
 
   return (
     <section id="catalogo" className={catalogStyles.section}>
@@ -35,9 +42,13 @@ export function Catalog() {
           categories={filters.categories}
           activeCategory={filters.activeCategory}
           onCategoryChange={filters.setActiveCategory}
+          subcategories={filters.subcategories}
+          activeSubcategory={filters.activeSubcategory}
+          onSubcategoryChange={filters.setActiveSubcategory}
           sort={filters.sort}
           onSortChange={filters.setSort}
           categoryCounts={filters.categoryCounts}
+          subcategoryCounts={filters.subcategoryCounts}
           resultCount={filters.resultCount}
           totalCount={filters.totalCount}
           hasActiveFilters={filters.hasActiveFilters}
@@ -70,7 +81,9 @@ export function Catalog() {
             <p className={catalogStyles.emptyText}>
               {filters.totalCount === 0
                 ? "La maison está preparando su próxima selección. Vuelve pronto."
-                : "Prueba con otra palabra o explora todas las categorías. La fragancia indicada te espera."}
+                : activeSubcategoryName
+                  ? `No hay fragancias en la subcategoría «${activeSubcategoryName}» con esos criterios. Prueba con otra palabra o cambia de subcategoría.`
+                  : "Prueba con otra palabra, cambia de subcategoría o explora todas las categorías. La fragancia indicada te espera."}
             </p>
             {filters.hasActiveFilters ? (
               <button

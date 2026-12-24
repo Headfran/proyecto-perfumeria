@@ -22,12 +22,14 @@ import type {
   Product,
   StoreSettings,
   StorefrontData,
+  Subcategory,
 } from "@/types";
 
 interface StoreContextValue {
   /* Catálogo (datos del servidor) */
   products: Product[];
   categories: Category[];
+  subcategories: Subcategory[];
   banners: Banner[];
   settings: StoreSettings;
 
@@ -75,7 +77,7 @@ function sameCartItems(a: CartItem[], b: CartItem[]): boolean {
 }
 
 export function StoreProvider({ initialData, children }: StoreProviderProps) {
-  const { products, categories, banners, settings } = initialData;
+  const { products, categories, subcategories, banners, settings } = initialData;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -214,6 +216,7 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
   const value: StoreContextValue = {
     products,
     categories,
+    subcategories,
     banners,
     settings,
     cart,

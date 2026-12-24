@@ -22,6 +22,9 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
   const cartQuantity =
     cartLines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const isOutOfStock = !product.isAvailable;
+  const categoryLabel = product.subcategory
+    ? `${product.category} · ${product.subcategory}`
+    : product.category;
   const basePrice = formatBaseAmount(product.price, settings.currency);
   const bsPrice = formatBsAmount(
     toBs(product.price, settings.exchangeRate),
@@ -70,7 +73,7 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
         />
 
         <div className={cardStyles.badges}>
-          <span className={cardStyles.badge}>{product.category}</span>
+          <span className={cardStyles.badge}>{categoryLabel}</span>
           {isOutOfStock ? (
             <span className={cn(cardStyles.badge, cardStyles.badgeOut)}>
               Agotado

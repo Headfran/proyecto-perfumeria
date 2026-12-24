@@ -6,8 +6,9 @@
 --
 -- Uso: psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql
 --
--- Incluye la configuración base, las 4 categorías iniciales, los 8 productos
--- mock con su pirámide olfativa y los 3 banners. Los banners apuntan a las
+-- Incluye la configuración base, las 4 categorías iniciales, las subcategorías
+-- Dama y Caballero de cada una, los 8 productos mock con su subcategoría y
+-- pirámide olfativa, y los 3 banners. Los banners apuntan a las
 -- imágenes locales de /public y los
 -- productos a las URLs externas de Unsplash del modo demo. image_key queda NULL
 -- hasta que esas imágenes se suban a Cloudflare R2.
@@ -44,18 +45,31 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- ----------------------------------------------------------------------------
+-- Subcategorías por defecto: Dama y Caballero para todas las categorías
+-- ----------------------------------------------------------------------------
+INSERT INTO subcategories (category_id, name, slug, sort_order)
+SELECT c.id, d.name, d.slug, d.sort_order
+FROM categories c
+CROSS JOIN (
+    VALUES
+        ('Dama', 'dama', 10),
+        ('Caballero', 'caballero', 20)
+) AS d (name, slug, sort_order)
+ON CONFLICT DO NOTHING;
+
+-- ----------------------------------------------------------------------------
 -- Productos mock (los slugs conservan los ids del frontend)
 -- ----------------------------------------------------------------------------
-INSERT INTO products (id, slug, name, brand, category_id, family, description, size_ml, price, is_available, featured, image_url)
+INSERT INTO products (id, slug, name, brand, category_id, subcategory_id, family, description, size_ml, price, is_available, featured, image_url)
 VALUES
-    ('a0000000-0000-4000-8000-000000000001', 'p-oud-noir-majeste', 'Oud Noir Majesté', 'Privé Collection', 'c0000000-0000-4000-8000-000000000004', 'Oud Imperial', 'Una composición nocturna e hipnótica que rinde homenaje al oro negro de Oriente. El oud ahumado de Assam se funde con rosa damascena oscura y un velo de incienso sagrado.', 100, 285.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000002', 'p-ambre-celeste', 'Ambre Céleste', 'Atelier Doré', 'c0000000-0000-4000-8000-000000000004', 'Ámbar Especiado', 'Calidez aterciopelada envuelta en especias doradas. Una estela opulenta y envolvente que evoca palacios iluminados por velas bajo el cielo del desierto.', 100, 240.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000003', 'p-nuit-de-santal', 'Nuit de Santal', 'Maison Nocturne', 'c0000000-0000-4000-8000-000000000003', 'Oriental Amaderado', 'El sándalo cremoso de Mysore se encuentra con el misterio del cedro del Atlas y un susurro de iris empolvado. Elegancia silenciosa y magnética.', 75, 260.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000004', 'p-rose-de-velours', 'Rose de Velours', 'Privé Collection', 'c0000000-0000-4000-8000-000000000001', 'Floral Nocturno', 'Una rosa profunda y aterciopelada cosechada al anochecer, realzada con grosella negra y un fondo seductor de pachulí oscuro y almizcle.', 100, 225.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000005', 'p-elixir-de-sultan', 'Élixir du Sultan', 'Héritage Royal', 'c0000000-0000-4000-8000-000000000004', 'Oud Imperial', 'La joya de la casa. Un elixir majestuoso que combina oud envejecido, miel silvestre y resinas preciosas en un frasco diseñado para perdurar en la memoria.', 100, 320.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000006', 'p-cuir-imperial', 'Cuir Impérial', 'Maison Nocturne', 'c0000000-0000-4000-8000-000000000002', 'Oriental Amaderado', 'Fuerza y sofisticación en perfecta armonía. Un cuero fino y especiado suavizado por flores oscuras y maderas nobles de proyección inconfundible.', 100, 270.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000007', 'p-bergamote-dor', 'Bergamote d''Or', 'Atelier Doré', 'c0000000-0000-4000-8000-000000000003', 'Cítrico Aromático', 'Frescura luminosa con alma nocturna. La bergamota de Calabria resplandece sobre un corazón aromático de té negro y un fondo elegante de ámbar claro.', 100, 195.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=900&q=80'),
-    ('a0000000-0000-4000-8000-000000000008', 'p-jasmin-minuit', 'Jasmin de Minuit', 'Héritage Royal', 'c0000000-0000-4000-8000-000000000001', 'Floral Nocturno', 'Un tributo a la flor que solo revela su secreto bajo la luna. Jazmín sambac embriagador entrelazado con nardo cremoso y ámbar gris.', 75, 250.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=900&q=80')
+    ('a0000000-0000-4000-8000-000000000001', 'p-oud-noir-majeste', 'Oud Noir Majesté', 'Privé Collection', 'c0000000-0000-4000-8000-000000000004', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000004' AND slug = 'caballero'), 'Oud Imperial', 'Una composición nocturna e hipnótica que rinde homenaje al oro negro de Oriente. El oud ahumado de Assam se funde con rosa damascena oscura y un velo de incienso sagrado.', 100, 285.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000002', 'p-ambre-celeste', 'Ambre Céleste', 'Atelier Doré', 'c0000000-0000-4000-8000-000000000004', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000004' AND slug = 'caballero'), 'Ámbar Especiado', 'Calidez aterciopelada envuelta en especias doradas. Una estela opulenta y envolvente que evoca palacios iluminados por velas bajo el cielo del desierto.', 100, 240.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000003', 'p-nuit-de-santal', 'Nuit de Santal', 'Maison Nocturne', 'c0000000-0000-4000-8000-000000000003', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000003' AND slug = 'caballero'), 'Oriental Amaderado', 'El sándalo cremoso de Mysore se encuentra con el misterio del cedro del Atlas y un susurro de iris empolvado. Elegancia silenciosa y magnética.', 75, 260.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000004', 'p-rose-de-velours', 'Rose de Velours', 'Privé Collection', 'c0000000-0000-4000-8000-000000000001', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000001' AND slug = 'dama'), 'Floral Nocturno', 'Una rosa profunda y aterciopelada cosechada al anochecer, realzada con grosella negra y un fondo seductor de pachulí oscuro y almizcle.', 100, 225.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000005', 'p-elixir-de-sultan', 'Élixir du Sultan', 'Héritage Royal', 'c0000000-0000-4000-8000-000000000004', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000004' AND slug = 'caballero'), 'Oud Imperial', 'La joya de la casa. Un elixir majestuoso que combina oud envejecido, miel silvestre y resinas preciosas en un frasco diseñado para perdurar en la memoria.', 100, 320.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000006', 'p-cuir-imperial', 'Cuir Impérial', 'Maison Nocturne', 'c0000000-0000-4000-8000-000000000002', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000002' AND slug = 'caballero'), 'Oriental Amaderado', 'Fuerza y sofisticación en perfecta armonía. Un cuero fino y especiado suavizado por flores oscuras y maderas nobles de proyección inconfundible.', 100, 270.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000007', 'p-bergamote-dor', 'Bergamote d''Or', 'Atelier Doré', 'c0000000-0000-4000-8000-000000000003', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000003' AND slug = 'dama'), 'Cítrico Aromático', 'Frescura luminosa con alma nocturna. La bergamota de Calabria resplandece sobre un corazón aromático de té negro y un fondo elegante de ámbar claro.', 100, 195.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=900&q=80'),
+    ('a0000000-0000-4000-8000-000000000008', 'p-jasmin-minuit', 'Jasmin de Minuit', 'Héritage Royal', 'c0000000-0000-4000-8000-000000000001', (SELECT id FROM subcategories WHERE category_id = 'c0000000-0000-4000-8000-000000000001' AND slug = 'dama'), 'Floral Nocturno', 'Un tributo a la flor que solo revela su secreto bajo la luna. Jazmín sambac embriagador entrelazado con nardo cremoso y ámbar gris.', 75, 250.00, TRUE, FALSE, 'https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=900&q=80')
 ON CONFLICT (id) DO NOTHING;
 
 -- ----------------------------------------------------------------------------

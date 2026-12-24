@@ -27,15 +27,19 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
-import type { ActionResult, Category } from "@/types";
+import type { ActionResult, Category, Subcategory } from "@/types";
 
 const MAX_CATEGORY_NAME_LENGTH = 60;
 
 interface CategoriesPanelProps {
   categories: Category[];
+  subcategories: Subcategory[];
 }
 
-export function CategoriesPanel({ categories }: CategoriesPanelProps) {
+export function CategoriesPanel({
+  categories,
+  subcategories,
+}: CategoriesPanelProps) {
   const router = useRouter();
   const { notify } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -167,7 +171,8 @@ export function CategoriesPanel({ categories }: CategoriesPanelProps) {
           <p className={categoriesStyles.description}>
             Crea, renombra, reordena o elimina las categorías que alimentan los
             filtros de la tienda y el selector de producto. Una categoría con
-            productos asociados no se puede eliminar.
+            productos asociados no se puede eliminar. Cada categoría nueva se
+            crea automáticamente con las subcategorías Dama y Caballero.
           </p>
         </div>
       </header>
@@ -236,6 +241,9 @@ export function CategoriesPanel({ categories }: CategoriesPanelProps) {
               const isFirst = index === 0;
               const isLast = index === categories.length - 1;
               const isEditing = editingId === category.id;
+              const categorySubcategories = subcategories.filter(
+                (subcategory) => subcategory.categoryId === category.id,
+              );
               const productLabel =
                 category.productCount === 0
                   ? "Sin productos"
@@ -323,6 +331,26 @@ export function CategoriesPanel({ categories }: CategoriesPanelProps) {
                         <span className={categoriesStyles.slug}>
                           /{category.slug}
                         </span>
+                        {categorySubcategories.length > 0 ? (
+                          <div className={categoriesStyles.subcategoryList}>
+                            <span
+                              className={categoriesStyles.subcategoryLabel}
+                            >
+                              Subcategorías
+                            </span>
+                            {categorySubcategories.map((subcategory) => (
+                              <span
+                                key={subcategory.id}
+                                className={categoriesStyles.subcategoryBadge}
+                              >
+                                {subcategory.name}
+                                {subcategory.productCount > 0
+                                  ? ` · ${subcategory.productCount}`
+                                  : ""}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
                       </>
                     )}
                   </div>

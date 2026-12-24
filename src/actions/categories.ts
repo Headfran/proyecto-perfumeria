@@ -112,6 +112,24 @@ async function buildUniqueCategorySlug(
   }
 }
 
+/**
+ * Toda categoría nueva nace con las subcategorías por defecto. Se insertan en
+ * la misma transacción que la categoría para que no existan categorías a medias.
+ */
+async function insertDefaultSubcategories(
+  client: Client,
+  categoryId: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO subcategories (category_id, name, slug, sort_order)
+     VALUES
+         ($1, 'Dama', 'dama', 10),
+         ($1, 'Caballero', 'caballero', 20)
+     ON CONFLICT DO NOTHING`,
+    [categoryId],
+  );
+}
+
 /** Crea una categoría al final del orden actual. */
 export async function createCategoryAction(
   nameInput: string,
@@ -144,8 +162,11 @@ export async function createCategoryAction(
            RETURNING id, name, slug, sort_order`,
           [name, slug, orderResult.rows[0].next_order],
         );
+        const createdCategory = mapCategoryRow(inserted.rows[0]);
 
-        return mapCategoryRow(inserted.rows[0]);
+        await insertDefaultSubcategories(transaction, createdCategory.id);
+
+        return createdCategory;
       }),
     );
 

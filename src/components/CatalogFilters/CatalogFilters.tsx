@@ -5,15 +5,18 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Tags,
   X,
 } from "lucide-react";
 import filterStyles from "@/components/CatalogFilters/CatalogFilters.module.scss";
 import { cn } from "@/lib/utils";
 import {
   CATALOG_ALL_FILTER,
+  CATALOG_ALL_SUBCATEGORY,
   CATALOG_SORT_OPTIONS,
   type CatalogSort,
   type Category,
+  type SubcategoryFilterOption,
 } from "@/types";
 
 interface CatalogFiltersProps {
@@ -22,9 +25,13 @@ interface CatalogFiltersProps {
   categories: Category[];
   activeCategory: string;
   onCategoryChange: (categoryId: string) => void;
+  subcategories: SubcategoryFilterOption[];
+  activeSubcategory: string;
+  onSubcategoryChange: (subcategorySlug: string) => void;
   sort: CatalogSort;
   onSortChange: (sort: CatalogSort) => void;
   categoryCounts: Record<string, number>;
+  subcategoryCounts: Record<string, number>;
   resultCount: number;
   totalCount: number;
   hasActiveFilters: boolean;
@@ -37,9 +44,13 @@ export function CatalogFilters({
   categories,
   activeCategory,
   onCategoryChange,
+  subcategories,
+  activeSubcategory,
+  onSubcategoryChange,
   sort,
   onSortChange,
   categoryCounts,
+  subcategoryCounts,
   resultCount,
   totalCount,
   hasActiveFilters,
@@ -72,7 +83,7 @@ export function CatalogFilters({
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Nombre, marca, familia o notas..."
+            placeholder="Nombre, marca, categoría, subcategoría o notas..."
             className={filterStyles.searchInput}
           />
           {query ? (
@@ -84,6 +95,52 @@ export function CatalogFilters({
             >
               <X aria-hidden="true" size={14} strokeWidth={1.6} />
             </button>
+          ) : null}
+        </div>
+
+        <div className={filterStyles.subcategoryWrap}>
+          <label htmlFor="catalog-subcategory" className={filterStyles.srOnly}>
+            Filtrar por subcategoría
+          </label>
+          <Tags
+            aria-hidden="true"
+            size={16}
+            strokeWidth={1.6}
+            className={filterStyles.subcategoryIcon}
+          />
+          <select
+            id="catalog-subcategory"
+            value={activeSubcategory}
+            onChange={(event) =>
+              onSubcategoryChange(event.target.value)
+            }
+            disabled={subcategories.length === 0}
+            className={filterStyles.subcategorySelect}
+          >
+            {subcategories.length === 0 ? (
+              <option value={CATALOG_ALL_SUBCATEGORY}>
+                Sin subcategorías
+              </option>
+            ) : (
+              <>
+                <option value={CATALOG_ALL_SUBCATEGORY}>
+                  Todas las subcategorías
+                </option>
+                {subcategories.map((subcategory) => (
+                  <option key={subcategory.slug} value={subcategory.slug}>
+                    {`${subcategory.name} (${subcategoryCounts[subcategory.slug] ?? 0})`}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+          {subcategories.length > 0 ? (
+            <ChevronDown
+              aria-hidden="true"
+              size={16}
+              strokeWidth={1.6}
+              className={filterStyles.subcategoryChevron}
+            />
           ) : null}
         </div>
 

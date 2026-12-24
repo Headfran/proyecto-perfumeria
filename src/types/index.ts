@@ -10,6 +10,12 @@ export type CatalogSort = (typeof CATALOG_SORT_OPTIONS)[number]["value"];
 /** Clave reservada para el pill "Todos" del catálogo. */
 export const CATALOG_ALL_FILTER = "all";
 
+/**
+ * Valor reservado del filtro de subcategoría: sin subcategoría activa.
+ * Se usa cadena vacía porque los slugs de subcategoría nunca pueden estarlo.
+ */
+export const CATALOG_ALL_SUBCATEGORY = "";
+
 export type Currency = "USD" | "EUR";
 
 export const CURRENCIES: readonly Currency[] = ["USD", "EUR"];
@@ -33,6 +39,23 @@ export interface Category {
   productCount: number;
 }
 
+/** Subcategoría del catálogo (tabla subcategories), siempre ligada a una categoría. */
+export interface Subcategory {
+  id: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  /** Número de productos asociados; se muestra en el panel de categorías. */
+  productCount: number;
+}
+
+/** Opción agregada que consume el selector de subcategorías del catálogo público. */
+export interface SubcategoryFilterOption {
+  slug: string;
+  name: string;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -41,6 +64,10 @@ export interface Product {
   categoryId: string;
   /** Nombre de la categoría (JOIN con categories) para mostrar en la UI. */
   category: string;
+  /** Id de la subcategoría o null si el producto no tiene una asignada. */
+  subcategoryId: string | null;
+  /** Nombre de la subcategoría (JOIN con subcategories) o null. */
+  subcategory: string | null;
   /** Familia olfativa, por ejemplo: "Amaderada especiada" */
   family: string;
   notes: ProductNotes;
@@ -109,6 +136,7 @@ export type AddToCartResult =
 export interface StorefrontData {
   products: Product[];
   categories: Category[];
+  subcategories: Subcategory[];
   banners: Banner[];
   settings: StoreSettings;
 }
@@ -122,6 +150,8 @@ export interface ProductInput {
   name: string;
   brand: string;
   categoryId: string;
+  /** Subcategoría opcional; debe pertenecer a categoryId. null/undefined = ninguna. */
+  subcategoryId?: string | null;
   family: string;
   notes: ProductNotes;
   description: string;

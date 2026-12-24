@@ -32,6 +32,10 @@
 --     el orden "Destacados" del catálogo.
 --   · Las categorías son dinámicas: products.category_id referencia a
 --     categories con ON DELETE RESTRICT (no se borra una categoría con productos).
+--   · Las subcategorías pertenecen a una categoría (ON DELETE CASCADE). Cada
+--     categoría nueva recibe Dama y Caballero desde el panel o el seed.
+--     products.subcategory_id es nullable y ON DELETE SET NULL para conservar
+--     los productos existentes; un trigger impide mezclar categorías.
 -- ============================================================================
 
 BEGIN;
@@ -75,6 +79,35 @@ CREATE UNIQUE INDEX categories_name_lower_uidx ON categories (lower(name));
 CREATE INDEX categories_sort_order_idx ON categories (sort_order, name);
 
 -- ----------------------------------------------------------------------------
+-- subcategories · división opcional dentro de cada categoría (Dama, Caballero,
+-- etc.). El slug es único por categoría, no globalmente.
+-- ----------------------------------------------------------------------------
+CREATE TABLE subcategories (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category_id UUID NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+    name        TEXT NOT NULL,
+    slug        TEXT NOT NULL,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT subcategories_category_slug_key UNIQUE (category_id, slug),
+    CONSTRAINT subcategories_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT subcategories_slug_format
+        CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    CONSTRAINT subcategories_sort_order_non_negative CHECK (sort_order >= 0)
+);
+
+COMMENT ON TABLE subcategories IS 'Subcategorías (Dama, Caballero, etc.) de cada categoría del catálogo.';
+COMMENT ON COLUMN subcategories.sort_order IS 'Orden ascendente de las subcategorías dentro de su categoría.';
+
+-- Evita subcategorías duplicadas solo por mayúsculas/minúsculas dentro de la
+-- misma categoría. El slug puede repetirse en categorías distintas.
+CREATE UNIQUE INDEX subcategories_category_name_lower_uidx
+    ON subcategories (category_id, lower(name));
+CREATE INDEX subcategories_category_order_idx
+    ON subcategories (category_id, sort_order, name);
+
+-- ----------------------------------------------------------------------------
 -- products · catálogo de fragancias
 -- ----------------------------------------------------------------------------
 CREATE TABLE products (
@@ -85,6 +118,9 @@ CREATE TABLE products (
     name          TEXT NOT NULL,
     brand         TEXT NOT NULL,
     category_id   UUID NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    -- Subcategoría opcional. Debe pertenecer a la categoría; si se elimina la
+    -- subcategoría el producto sigue existiendo con subcategory_id = NULL.
+    subcategory_id UUID,
     family        TEXT NOT NULL,
     description   TEXT NOT NULL DEFAULT '',
     size_ml       INTEGER NOT NULL,
@@ -114,7 +150,10 @@ CREATE TABLE products (
     CONSTRAINT products_image_key_not_blank
         CHECK (image_key IS NULL OR btrim(image_key) <> ''),
     CONSTRAINT products_image_key_requires_url
-        CHECK (image_key IS NULL OR image_url IS NOT NULL)
+        CHECK (image_key IS NULL OR image_url IS NOT NULL),
+    CONSTRAINT products_subcategory_id_fkey
+        FOREIGN KEY (subcategory_id) REFERENCES subcategories (id)
+        ON DELETE SET NULL
 );
 
 COMMENT ON TABLE products IS 'Catálogo de fragancias de la tienda.';
@@ -122,6 +161,38 @@ COMMENT ON COLUMN products.is_available IS 'Disponibilidad manual. FALSE = Agota
 COMMENT ON COLUMN products.featured IS 'Preparado para el orden "Destacados"; aún no se edita desde el panel.';
 COMMENT ON COLUMN products.image_url IS 'URL pública/CDN de la imagen (Cloudflare R2 o URL externa).';
 COMMENT ON COLUMN products.image_key IS 'Clave del objeto en Cloudflare R2 para borrarlo o reemplazarlo; NULL si no está en R2.';
+COMMENT ON COLUMN products.subcategory_id IS 'Subcategoría opcional del producto; debe pertenecer a su category_id. ON DELETE SET NULL conserva el producto si se elimina la subcategoría.';
+
+-- ----------------------------------------------------------------------------
+-- Integridad: una FK simple no puede comparar category_id con la categoría de
+-- la subcategoría, así que el trigger lo garantiza también fuera del panel.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ensure_product_subcategory_matches_category()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.subcategory_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1
+        FROM subcategories
+        WHERE id = NEW.subcategory_id
+          AND category_id = NEW.category_id
+    ) THEN
+        RAISE EXCEPTION
+            'La subcategoría indicada no pertenece a la categoría del producto.'
+            USING
+                ERRCODE = '23514',
+                CONSTRAINT = 'products_subcategory_category_check';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER products_subcategory_category_check
+BEFORE INSERT OR UPDATE OF category_id, subcategory_id ON products
+FOR EACH ROW
+EXECUTE FUNCTION ensure_product_subcategory_matches_category();
 
 -- ----------------------------------------------------------------------------
 -- product_notes · pirámide olfativa normalizada (una fila por nota)
@@ -254,6 +325,7 @@ EXECUTE FUNCTION set_updated_at();
 
 -- Catálogo: filtro por categoría, disponibilidad y orden por precio.
 CREATE INDEX products_category_id_idx ON products (category_id);
+CREATE INDEX products_subcategory_id_idx ON products (subcategory_id);
 CREATE INDEX products_availability_idx ON products (is_available);
 CREATE INDEX products_price_idx ON products (price);
 

@@ -35,11 +35,13 @@ import type {
   Product,
   ProductInput,
   StoreSettings,
+  Subcategory,
 } from "@/types";
 
 interface ProductFormDrawerProps {
   product?: Product;
   categories: Category[];
+  subcategories: Subcategory[];
   settings: StoreSettings;
   onClose: () => void;
 }
@@ -48,6 +50,7 @@ interface ProductFormState {
   name: string;
   brand: string;
   categoryId: string;
+  subcategoryId: string;
   family: string;
   sizeMl: string;
   price: string;
@@ -63,6 +66,7 @@ type ValidatedField =
   | "name"
   | "brand"
   | "categoryId"
+  | "subcategoryId"
   | "family"
   | "sizeMl"
   | "price";
@@ -73,6 +77,7 @@ const FIELD_ORDER: ValidatedField[] = [
   "name",
   "brand",
   "categoryId",
+  "subcategoryId",
   "family",
   "sizeMl",
   "price",
@@ -82,6 +87,7 @@ const FIELD_IDS: Record<ValidatedField, string> = {
   name: "product-name",
   brand: "product-brand",
   categoryId: "product-category",
+  subcategoryId: "product-subcategory",
   family: "product-family",
   sizeMl: "product-size",
   price: "product-price",
@@ -97,6 +103,7 @@ function splitNotes(value: string): string[] {
 export function ProductFormDrawer({
   product,
   categories,
+  subcategories,
   settings,
   onClose,
 }: ProductFormDrawerProps) {
@@ -109,10 +116,22 @@ export function ProductFormDrawer({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<ProductErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const initialCategoryId =
+    product?.categoryId ?? categories[0]?.id ?? "";
+  const initialSubcategoryId =
+    product?.subcategoryId &&
+    subcategories.some(
+      (subcategory) =>
+        subcategory.id === product.subcategoryId &&
+        subcategory.categoryId === initialCategoryId,
+    )
+      ? product.subcategoryId
+      : "";
   const [form, setForm] = useState<ProductFormState>({
     name: product?.name ?? "",
     brand: product?.brand ?? "",
-    categoryId: product?.categoryId ?? categories[0]?.id ?? "",
+    categoryId: initialCategoryId,
+    subcategoryId: initialSubcategoryId,
     family: product?.family ?? "",
     sizeMl: String(product?.sizeMl ?? 100),
     price: product ? String(product.price) : "",
@@ -125,6 +144,13 @@ export function ProductFormDrawer({
   });
 
   const isEditing = Boolean(product);
+  const categorySubcategories = subcategories.filter(
+    (subcategory) => subcategory.categoryId === form.categoryId,
+  );
+  const subcategoryHint =
+    categorySubcategories.length === 0
+      ? "Esta categoría no tiene subcategorías disponibles. Puedes guardar sin una."
+      : "Opcional. Solo se muestran las subcategorías de la categoría elegida.";
 
   const updateField = <Key extends keyof ProductFormState>(
     field: Key,
@@ -140,6 +166,25 @@ export function ProductFormDrawer({
         [errorKey]: undefined,
       }));
     }
+  };
+
+  const handleCategoryChange = (categoryId: string) => {
+    setForm((previous) => ({
+      ...previous,
+      categoryId,
+      subcategoryId: subcategories.some(
+        (subcategory) =>
+          subcategory.categoryId === categoryId &&
+          subcategory.id === previous.subcategoryId,
+      )
+        ? previous.subcategoryId
+        : "",
+    }));
+    setErrors((previous) => ({
+      ...previous,
+      categoryId: undefined,
+      subcategoryId: undefined,
+    }));
   };
 
   const parsedPrice = parseDecimalInput(form.price);
@@ -180,6 +225,16 @@ export function ProductFormDrawer({
       !categories.some((category) => category.id === form.categoryId)
     ) {
       nextErrors.categoryId = "Selecciona una categoría.";
+    }
+
+    if (
+      form.subcategoryId &&
+      !categorySubcategories.some(
+        (subcategory) => subcategory.id === form.subcategoryId,
+      )
+    ) {
+      nextErrors.subcategoryId =
+        "Selecciona una subcategoría que pertenezca a la categoría elegida.";
     }
 
     if (!family) {
@@ -225,6 +280,7 @@ export function ProductFormDrawer({
       name,
       brand,
       categoryId: form.categoryId,
+      subcategoryId: form.subcategoryId || null,
       family,
       notes: {
         top: splitNotes(form.topNotes),
@@ -375,9 +431,7 @@ export function ProductFormDrawer({
               <select
                 id="product-category"
                 value={form.categoryId}
-                onChange={(event) =>
-                  updateField("categoryId", event.target.value)
-                }
+                onChange={(event) => handleCategoryChange(event.target.value)}
                 required
                 aria-invalid={Boolean(errors.categoryId)}
                 aria-describedby={getFieldDescriptionId(
@@ -398,6 +452,36 @@ export function ProductFormDrawer({
                     </option>
                   ))
                 )}
+              </select>
+            </FormField>
+
+            <FormField
+              id="product-subcategory"
+              label="Subcategoría"
+              error={errors.subcategoryId}
+              hint={subcategoryHint}
+            >
+              <select
+                id="product-subcategory"
+                value={form.subcategoryId}
+                onChange={(event) =>
+                  updateField("subcategoryId", event.target.value)
+                }
+                disabled={categorySubcategories.length === 0}
+                aria-invalid={Boolean(errors.subcategoryId)}
+                aria-describedby={getFieldDescriptionId(
+                  "product-subcategory",
+                  errors.subcategoryId,
+                  subcategoryHint,
+                )}
+                className={formSelectClasses(Boolean(errors.subcategoryId))}
+              >
+                <option value="">Sin subcategoría</option>
+                {categorySubcategories.map((subcategory) => (
+                  <option key={subcategory.id} value={subcategory.id}>
+                    {subcategory.name}
+                  </option>
+                ))}
               </select>
             </FormField>
 

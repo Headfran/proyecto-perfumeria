@@ -26,6 +26,10 @@ interface ProductModalProps {
 function similarityScore(candidate: Product, current: Product): number {
   return (
     (candidate.category === current.category ? 2 : 0) +
+    (candidate.subcategoryId !== null &&
+    candidate.subcategoryId === current.subcategoryId
+      ? 1
+      : 0) +
     (candidate.family === current.family ? 1 : 0)
   );
 }
@@ -135,7 +139,9 @@ export function ProductModal({
 
           <div className={modalStyles.metaRow}>
             <span className={modalStyles.categoryBadge}>
-              {product.category}
+              {product.subcategory
+                ? `${product.category} · ${product.subcategory}`
+                : product.category}
             </span>
             <span
               className={cn(

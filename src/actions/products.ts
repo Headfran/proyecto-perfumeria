@@ -23,6 +23,7 @@ interface NormalizedProductInput {
   name: string;
   brand: string;
   categoryId: string;
+  subcategoryId: string | null;
   family: string;
   description: string;
   sizeMl: number;
@@ -32,6 +33,23 @@ interface NormalizedProductInput {
   removeImage: boolean;
   notes: ProductNotes;
   imageFile: File | null;
+}
+
+function getDatabaseErrorDetails(error: unknown): {
+  code: string | null;
+  constraint: string | null;
+} {
+  if (typeof error !== "object" || error === null) {
+    return { code: null, constraint: null };
+  }
+
+  const candidate = error as { code?: unknown; constraint?: unknown };
+
+  return {
+    code: typeof candidate.code === "string" ? candidate.code : null,
+    constraint:
+      typeof candidate.constraint === "string" ? candidate.constraint : null,
+  };
 }
 
 function cleanNotesList(value: unknown): string[] {
@@ -98,6 +116,25 @@ function normalizeProductInput(input: ProductInput): NormalizedProductInput {
     throw new ActionError("Selecciona una categoría válida.", "category");
   }
 
+  // La subcategoría es opcional: null, undefined o cadena vacía significan
+  // "sin subcategoría" y conservan la compatibilidad con productos existentes.
+  let subcategoryId: string | null = null;
+
+  if (
+    input.subcategoryId !== undefined &&
+    input.subcategoryId !== null &&
+    input.subcategoryId !== ""
+  ) {
+    if (!isUuid(input.subcategoryId)) {
+      throw new ActionError(
+        "La subcategoría seleccionada no es válida.",
+        "subcategoryId",
+      );
+    }
+
+    subcategoryId = input.subcategoryId;
+  }
+
   const family = typeof input.family === "string" ? input.family.trim() : "";
 
   if (!family) {
@@ -131,6 +168,7 @@ function normalizeProductInput(input: ProductInput): NormalizedProductInput {
     name,
     brand,
     categoryId: input.categoryId,
+    subcategoryId,
     family,
     description:
       typeof input.description === "string" ? input.description.trim() : "",
@@ -266,6 +304,23 @@ export async function saveProductAction(
           );
         }
 
+        if (data.subcategoryId) {
+          const subcategoryBelongsToCategory = await transaction.query(
+            `SELECT 1
+             FROM subcategories
+             WHERE id = $1 AND category_id = $2
+             LIMIT 1`,
+            [data.subcategoryId, data.categoryId],
+          );
+
+          if (subcategoryBelongsToCategory.rowCount === 0) {
+            throw new ActionError(
+              "La subcategoría seleccionada no pertenece a la categoría elegida. Elige otra.",
+              "subcategoryId",
+            );
+          }
+        }
+
         if (data.id) {
           const existing = await transaction.query<{
             id: string;
@@ -290,6 +345,7 @@ export async function saveProductAction(
             data.sizeMl,
             data.price,
             data.isAvailable,
+            data.subcategoryId,
           ];
           let imageSql = "";
           let featuredSql = "";
@@ -310,7 +366,7 @@ export async function saveProductAction(
             `UPDATE products
              SET name = $2, brand = $3, category_id = $4, family = $5,
                  description = $6, size_ml = $7, price = $8,
-                 is_available = $9${imageSql}${featuredSql}
+                 is_available = $9, subcategory_id = $10${imageSql}${featuredSql}
              WHERE id = $1`,
             params,
           );
@@ -322,15 +378,17 @@ export async function saveProductAction(
         const slug = await createUniqueProductSlug(transaction, data.name);
         const inserted = await transaction.query<{ id: string }>(
           `INSERT INTO products
-             (slug, name, brand, category_id, family, description, size_ml,
-              price, is_available, featured, image_url, image_key)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             (slug, name, brand, category_id, subcategory_id, family,
+              description, size_ml, price, is_available, featured, image_url,
+              image_key)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
            RETURNING id`,
           [
             slug,
             data.name,
             data.brand,
             data.categoryId,
+            data.subcategoryId,
             data.family,
             data.description,
             data.sizeMl,
@@ -349,6 +407,42 @@ export async function saveProductAction(
     );
   } catch (error) {
     await cleanupUploadedImage(uploadedImage);
+    const databaseError = getDatabaseErrorDetails(error);
+
+    if (databaseError.code === "23503") {
+      if (databaseError.constraint === "products_subcategory_id_fkey") {
+        const message =
+          "La subcategoría seleccionada ya no existe. Vuelve a elegirla.";
+        return {
+          ok: false,
+          message,
+          fieldErrors: { subcategoryId: message },
+        };
+      }
+
+      if (databaseError.constraint === "products_category_id_fkey") {
+        return {
+          ok: false,
+          message:
+            "La categoría seleccionada ya no existe. Elige otra.",
+          fieldErrors: { category: "La categoría seleccionada ya no existe." },
+        };
+      }
+    }
+
+    if (
+      databaseError.code === "23514" &&
+      databaseError.constraint === "products_subcategory_category_check"
+    ) {
+      const message =
+        "La subcategoría seleccionada no pertenece a la categoría elegida. Elige otra.";
+      return {
+        ok: false,
+        message,
+        fieldErrors: { subcategoryId: message },
+      };
+    }
+
     return actionFailure(error, "No se pudo guardar el producto.");
   }
 

@@ -7,8 +7,10 @@ export function tokenizeSearchQuery(query: string): string[] {
 }
 
 /**
- * Coincidencia por nombre, marca, familia olfativa o notas (salida, corazón
- * y fondo). Todos los tokens deben aparecer en la ficha del producto.
+ * Coincidencia por nombre, marca, categoría, subcategoría, familia olfativa
+ * o notas (salida, corazón y fondo). Todos los tokens deben aparecer en la
+ * ficha del producto; así "árabe dama" o "nicho caballero" encuentran su
+ * clasificación completa.
  */
 export function productMatchesSearch(
   product: Product,
@@ -22,6 +24,8 @@ export function productMatchesSearch(
     [
       product.name,
       product.brand,
+      product.category,
+      product.subcategory ?? "",
       product.family,
       ...product.notes.top,
       ...product.notes.heart,

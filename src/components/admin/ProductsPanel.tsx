@@ -19,7 +19,12 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
 import { normalizeSearchText } from "@/lib/utils";
-import type { Category, Product, StoreSettings } from "@/types";
+import type {
+  Category,
+  Product,
+  StoreSettings,
+  Subcategory,
+} from "@/types";
 
 type ProductEditor =
   | { mode: "create" }
@@ -40,15 +45,23 @@ function getAvailabilityBadge(isAvailable: boolean): {
       };
 }
 
+function getCategoryLabel(product: Product): string {
+  return product.subcategory
+    ? `${product.category} · ${product.subcategory}`
+    : product.category;
+}
+
 interface ProductsPanelProps {
   products: Product[];
   categories: Category[];
+  subcategories: Subcategory[];
   settings: StoreSettings;
 }
 
 export function ProductsPanel({
   products,
   categories,
+  subcategories,
   settings,
 }: ProductsPanelProps) {
   const router = useRouter();
@@ -73,6 +86,7 @@ export function ProductsPanel({
           product.name,
           product.brand,
           product.category,
+          product.subcategory ?? "",
           product.family,
           product.description,
           ...product.notes.top,
@@ -286,7 +300,7 @@ export function ProductsPanel({
                           </td>
                           <td className={productStyles.td}>
                             <span className={productStyles.categoryBadge}>
-                              {product.category}
+                              {getCategoryLabel(product)}
                             </span>
                           </td>
                           <td className={productStyles.td}>
@@ -388,7 +402,7 @@ export function ProductsPanel({
                           </p>
                           <div className={productStyles.mobileBadges}>
                             <span className={productStyles.categoryBadge}>
-                              {product.category}
+                              {getCategoryLabel(product)}
                             </span>
                             <span
                               className={`${productStyles.availabilityBadge} ${availabilityBadge.className}`}
@@ -455,6 +469,7 @@ export function ProductsPanel({
           key={editor.mode === "edit" ? editor.product.id : "new"}
           product={editor.mode === "edit" ? editor.product : undefined}
           categories={categories}
+          subcategories={subcategories}
           settings={settings}
           onClose={() => setEditor(null)}
         />

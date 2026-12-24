@@ -39,12 +39,20 @@ psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/schema.sql
 psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql  # datos demo opcionales
 ```
 
-Si ya tenías la base creada con el esquema anterior (con `products.category TEXT`), aplica la migración de categorías —**haz una copia de seguridad antes**— y no ejecutes `schema.sql` de nuevo:
+Si ya tenías la base creada con el esquema anterior (con `products.category TEXT`), aplica primero la migración de categorías —**haz una copia de seguridad antes**— y no ejecutes `schema.sql` de nuevo:
 
 ```bash
 psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/001_categories.sql
+```
+
+Después —o directamente si tu base ya tiene `categories` pero aún no tiene subcategorías— aplica la migración aditiva e idempotente de subcategorías:
+
+```bash
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/002_subcategories.sql
 psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql  # opcional, idempotente
 ```
+
+La migración `002_subcategories.sql` crea `subcategories`, siembra **Dama** y **Caballero** para cada categoría existente, añade `products.subcategory_id` nullable con `ON DELETE SET NULL` y su índice. Los productos existentes conservan `subcategory_id = NULL` hasta que se les asigne una subcategoría desde el panel. Es segura de re-ejecutar y puede probarse primero en una copia de la base.
 
 ### 3. Variables de entorno
 
@@ -100,10 +108,10 @@ pnpm dev
 src/
 ├── actions/                  # Server Actions ("use server")
 │   ├── auth.ts               # loginAction / logoutAction
-│   ├── catalog.ts            # getStorefrontData / getAdminDashboardData (lecturas)
-│   ├── products.ts           # guardar y eliminar productos (+ notas e imágenes)
+│   ├── catalog.ts            # getStorefrontData / getAdminDashboardData (lecturas con subcategorías)
+│   ├── products.ts           # guardar/eliminar productos (+ notas, imágenes y validación de subcategoría)
 │   ├── banners.ts            # guardar, reordenar, activar/desactivar, eliminar
-│   ├── categories.ts         # crear, renombrar, reordenar, eliminar
+│   ├── categories.ts         # CRUD de categorías; al crear inserta Dama y Caballero
 │   └── settings.ts           # store_settings
 ├── app/
 │   ├── page.tsx              # portada dinámica: lee PostgreSQL y monta StoreProvider
@@ -128,15 +136,16 @@ src/
 ├── styles/                   # variables, mixins y estilos globales de Sass
 └── types/                    # Product, Category, Banner, StoreSettings, ...
 database/
-├── schema.sql                # esquema completo (incluye categories)
+├── schema.sql                # esquema completo (incluye categories y subcategories)
 ├── migrations/001_categories.sql
-└── seed.sql                  # 4 categorías, 8 productos, 72 notas, 3 banners y settings
+├── migrations/002_subcategories.sql
+└── seed.sql                  # 4 categorías, 8 subcategorías, 8 productos, 72 notas, 3 banners y settings
 ```
 
 ### Flujo de datos
 
-* `src/app/page.tsx` es dinámico (`force-dynamic`): llama a `getStorefrontData()` y pasa productos (con notas y categoría), categorías, banners activos ordenados y `store_settings` a `StoreProvider`.
-* El carrito, la búsqueda y los datos del pedido viven en el cliente. La bolsa se guarda en `localStorage`; el catálogo siempre viene de PostgreSQL.
+* `src/app/page.tsx` es dinámico (`force-dynamic`): llama a `getStorefrontData()` y pasa productos (con notas, categoría y subcategoría), categorías, subcategorías, banners activos ordenados y `store_settings` a `StoreProvider`.
+* El carrito, la búsqueda y los datos del pedido viven en el cliente. La bolsa se guarda en `localStorage`; el catálogo siempre viene de PostgreSQL. El filtro público es dependiente de la categoría y, con «Todos», permite filtrar directamente Dama / Caballero (por slug) entre todas las categorías. La búsqueda de texto incluye el nombre de la categoría y de la subcategoría, sin distinguir tildes ni mayúsculas.
 * El panel (`/admin`) está en un route group protegido por `getSession()` en su layout. `getAdminDashboardData()` también valida la sesión y devuelve todos los banners (activos e inactivos).
 * Cada Server Action administrativa verifica la sesión antes de validar, tocar la base o subir a R2.
 * Tras cada mutación se llama a `revalidatePath("/")` y `revalidatePath("/admin")`.
@@ -146,16 +155,23 @@ database/
 | Acción | Descripción |
 | :--- | :--- |
 | `loginAction` / `logoutAction` | Autentican contra `admin_users` y gestionan la cookie de sesión. |
-| `getStorefrontData` | Lectura pública: productos + notas + categoría, banners activos, settings. No expone `image_key`. |
+| `getStorefrontData` | Lectura pública: productos + notas + categoría + subcategoría, categorías, subcategorías, banners activos y settings. No expone `image_key`. |
 | `getAdminDashboardData` | Lectura del panel (requiere sesión): todo el catálogo, banners inactivos y conteo de productos por categoría. |
-| `saveProductAction` / `deleteProductAction` | Crear/editar/eliminar productos. Las notas se reemplazan con `DELETE` + `INSERT` dentro de la misma transacción. |
+| `saveProductAction` / `deleteProductAction` | Crear/editar/eliminar productos. Valida en servidor que la subcategoría (opcional) pertenezca a la categoría seleccionada. Las notas se reemplazan con `DELETE` + `INSERT` dentro de la misma transacción. |
 | `saveBannerAction` / `moveBannerAction` / `setBannerActiveAction` / `deleteBannerAction` | CRUD de banners, orden por `sort_order` y estado activo. |
-| `createCategoryAction` / `renameCategoryAction` / `moveCategoryAction` / `deleteCategoryAction` | Categorías dinámicas con slug único y orden. |
+| `createCategoryAction` / `renameCategoryAction` / `moveCategoryAction` / `deleteCategoryAction` | Categorías dinámicas con slug único y orden. Al crear una categoría se insertan en la misma transacción las subcategorías Dama y Caballero. |
 | `saveSettingsAction` | Moneda base (USD/EUR), tasa, WhatsApp y redes sociales. |
 
 ### Categorías dinámicas
 
 La tabla `categories` alimenta los pills de filtro del catálogo público, el `<select>` del formulario de producto y la sección **Categorías** del panel. `products.category_id` es una FK `ON DELETE RESTRICT`: si una categoría tiene productos, la acción devuelve un mensaje claro y el panel también lo avisa.
+
+### Subcategorías
+
+* `subcategories` tiene `id`, `category_id` (FK a `categories` con `ON DELETE CASCADE`), `name`, `slug`, `sort_order` y `created_at`; `unique(category_id, slug)` permite el mismo slug en categorías distintas y un índice único por `lower(name)` evita duplicados por mayúsculas dentro de la misma categoría.
+* La migración `002_subcategories.sql` y `seed.sql` siembran **Dama** y **Caballero** para todas las categorías existentes con `ON CONFLICT DO NOTHING`. `createCategoryAction` crea automáticamente esas dos subcategorías para cada categoría nueva. El panel las muestra bajo cada categoría.
+* `products.subcategory_id` es nullable, con FK `ON DELETE SET NULL` e índice. Los productos existentes no se tocan. Un trigger `products_subcategory_category_check` refuerza que la subcategoría pertenezca a la categoría del producto; `saveProductAction` lo valida antes dentro de la transacción y devuelve un error de campo `subcategoryId` si no coincide.
+* En el formulario de producto el selector de subcategoría solo muestra las de la categoría elegida, incluye «Sin subcategoría» y se limpia al cambiar a una categoría donde la subcategoría anterior no existe. En la tienda, el filtro y los contadores se actualizan por categoría/subcategoría y el estado vacío explica el caso; las tarjetas y el detalle muestran `Categoría · Subcategoría` cuando aplica.
 
 ### Imágenes: compresión cliente + R2
 
@@ -178,12 +194,13 @@ La tabla `categories` alimenta los pills de filtro del catálogo público, el `<
 ### Base de datos
 
 * `categories`: `id UUID`, `name UNIQUE`, `slug UNIQUE`, `sort_order`, `created_at`; índice único sobre `lower(name)`.
-* `products`: `category_id UUID REFERENCES categories(id) ON DELETE RESTRICT`, `price NUMERIC(12,2)`, `size_ml`, `is_available BOOLEAN`, `featured`, `image_url`, `image_key`, timestamps.
+* `subcategories`: `id UUID`, `category_id UUID REFERENCES categories(id) ON DELETE CASCADE`, `name`, `slug`, `sort_order`, `created_at`; `UNIQUE (category_id, slug)` e índice único sobre `(category_id, lower(name))`.
+* `products`: `category_id UUID REFERENCES categories(id) ON DELETE RESTRICT`, `subcategory_id UUID REFERENCES subcategories(id) ON DELETE SET NULL`, `price NUMERIC(12,2)`, `size_ml`, `is_available BOOLEAN`, `featured`, `image_url`, `image_key`, timestamps.
 * `product_notes`: pirámide olfativa normalizada por `(product_id, layer, position)` con `layer IN ('top','heart','base')` y `ON DELETE CASCADE`.
 * `banners`: textos, `link`, `sort_order`, `is_active`, `image_url`, `image_key`, timestamps.
 * `store_settings`: fila única (`id = 1`), moneda `USD|EUR`, tasa, WhatsApp, Instagram y TikTok.
 * `admin_users`: email único normalizado en minúsculas y `password_hash`.
-* `database/seed.sql` es idempotente: 4 categorías, 8 productos, 72 notas, 3 banners y la configuración base. No siembra ningún administrador.
+* `database/seed.sql` es idempotente: 4 categorías, 8 subcategorías por defecto, 8 productos (con subcategoría asignada en una base nueva), 72 notas, 3 banners y la configuración base. No siembra ningún administrador.
 
 ### Verificación
 
@@ -193,7 +210,7 @@ pnpm lint
 pnpm build
 ```
 
-El esquema, la migración y las consultas se validaron contra PostgreSQL embebido (PGlite), incluyendo la migración desde el esquema anterior con datos, la idempotencia del seed y las restricciones `ON DELETE RESTRICT`/FK.
+El esquema, las migraciones y las consultas se validaron contra PostgreSQL embebido (PGlite), incluyendo la migración 002 desde una base con datos, su idempotencia, el seed, `ON DELETE SET NULL`, la limpieza en cascada de subcategorías y la integridad categoría/subcategoría.
 
 ## Despliegue en Cloudflare Workers
 
@@ -224,7 +241,7 @@ El esquema, la migración y las consultas se validaron contra PostgreSQL embebid
    pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
    ```
 
-5. Aplica `database/schema.sql` (o la migración `001_categories.sql` si la base ya existía) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
+5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql` y `002_subcategories.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
 
 6. Construye y despliega:
 

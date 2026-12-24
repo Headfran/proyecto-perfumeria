@@ -170,6 +170,31 @@
   color: rgba($muted, 0.5);
 }
 
+.subcategoryList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+
+.subcategoryLabel {
+  @include eyebrow(0.5rem, 0.16em);
+  color: rgba($muted, 0.55);
+}
+
+.subcategoryBadge {
+  display: inline-flex;
+  border: 1px solid rgba($gold, 0.14);
+  background-color: rgba($gold, 0.035);
+  padding: 0.125rem 0.4375rem;
+  font-family: $font-sans;
+  font-size: 0.5625rem;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  color: $muted;
+}
+
 .countBadge {
   display: inline-flex;
   align-items: center;

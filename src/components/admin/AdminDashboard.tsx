@@ -43,7 +43,7 @@ interface AdminDashboardProps {
 }
 
 export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
-  const { products, banners, categories, settings } = data;
+  const { products, banners, categories, subcategories, settings } = data;
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
   const [isLoggingOut, startLogout] = useTransition();
 
@@ -252,11 +252,15 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
                   <ProductsPanel
                     products={products}
                     categories={categories}
+                    subcategories={subcategories}
                     settings={settings}
                   />
                 ) : null}
                 {activeTab === "categories" ? (
-                  <CategoriesPanel categories={categories} />
+                  <CategoriesPanel
+                    categories={categories}
+                    subcategories={subcategories}
+                  />
                 ) : null}
                 {activeTab === "banners" ? (
                   <BannersPanel banners={banners} />
