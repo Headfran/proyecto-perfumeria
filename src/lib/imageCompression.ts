@@ -3,13 +3,16 @@ import {
   IMAGE_MAX_WIDTH,
   MAX_IMAGE_FILE_SIZE,
   MAX_SOURCE_IMAGE_FILE_SIZE,
+  detectImageMimeTypeFromBytes,
   formatImageSize,
   getSourceImageMimeType,
   isSupportedSourceImageMimeType,
+  type OutputImageMimeType,
 } from "@/lib/imageRules";
 
 /**
- * Escalera de calidad WebP: empieza en 0.85 y desciende hasta 0.22.
+ * Escalera de calidad: empieza en 0.85 y desciende hasta 0.22. Se usa con
+ * WebP y, en Safari/iOS, con el fallback JPEG.
  * Se prueba cada escalón hasta encontrar un archivo <= 600 KB (objetivo ideal)
  * o, si no es posible, el más pequeño que quede por debajo de 1 MB.
  */
@@ -27,6 +30,12 @@ const ENCODE_TIMEOUT_MS = 20_000;
 
 /** Cabecera suficiente para leer las dimensiones de JPEG, PNG y WebP. */
 const HEADER_SCAN_BYTES = 512 * 1024;
+const MAGIC_SCAN_BYTES = 32;
+
+const OUTPUT_EXTENSION_BY_MIME: Record<OutputImageMimeType, string> = {
+  "image/webp": "webp",
+  "image/jpeg": "jpg",
+};
 
 export interface CompressImageOptions {
   /** Ancho máximo en píxeles. Nunca amplía una imagen más pequeña. */
@@ -38,15 +47,17 @@ export interface CompressImageOptions {
 }
 
 export interface CompressedImage {
-  /** Archivo WebP listo para subir. */
+  /** Archivo optimizado (WebP o JPEG) listo para subir. */
   file: File;
+  /** MIME real del archivo resultante, coincidente con su contenido. */
+  mimeType: OutputImageMimeType;
   originalSize: number;
   optimizedSize: number;
   originalWidth: number;
   originalHeight: number;
   width: number;
   height: number;
-  /** Calidad WebP final usada por el canvas (0-1). */
+  /** Calidad final usada por el canvas (0-1). */
   quality: number;
   /** true si el resultado quedó dentro del objetivo ideal (<= 600 KB). */
   meetsIdealTarget: boolean;
@@ -72,6 +83,37 @@ const DECODE_TIMEOUT_MESSAGE =
 const SOF_MARKERS = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
 ]);
+
+async function detectMimeFromBlob(blob: Blob): Promise<string | null> {
+  try {
+    const buffer = await blob.slice(0, MAGIC_SCAN_BYTES).arrayBuffer();
+    return detectImageMimeTypeFromBytes(new Uint8Array(buffer));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * MIME real de la foto original: primero magic bytes, luego el tipo declarado
+ * y, por último, la extensión. Así funciona aunque iOS entregue File.type
+ * vacío o "application/octet-stream" y el nombre no tenga extensión.
+ */
+async function resolveSourceImageMimeType(file: File): Promise<string> {
+  const detected = await detectMimeFromBlob(file);
+  return detected ?? getSourceImageMimeType(file);
+}
+
+/** MIME real del blob producido por canvas.toBlob (que Safari puede falsear). */
+async function resolveBlobMimeType(blob: Blob): Promise<string> {
+  const detected = await detectMimeFromBlob(blob);
+
+  if (detected) {
+    return detected;
+  }
+
+  const declared = blob.type.trim().toLowerCase();
+  return declared === "image/jpg" ? "image/jpeg" : declared;
+}
 
 function parseJpegDimensions(bytes: Uint8Array): ImageDimensions | null {
   let offset = 2;
@@ -290,7 +332,11 @@ function loadImageElement(source: string): Promise<HTMLImageElement> {
     image.onload = () => finish(() => resolve(image));
     image.onerror = () =>
       finish(() =>
-        reject(new Error("No se pudo leer la imagen. Prueba con otro archivo.")),
+        reject(
+          new Error(
+            "No se pudo decodificar la imagen. El archivo puede estar dañado o tener un formato no compatible.",
+          ),
+        ),
       );
     image.src = source;
   });
@@ -299,9 +345,9 @@ function loadImageElement(source: string): Promise<HTMLImageElement> {
 async function decodeImage(
   file: File,
   maxWidth: number,
+  sourceMime: string,
 ): Promise<DecodedImage> {
   const sourceDimensions = await readImageDimensions(file);
-  const sourceMime = getSourceImageMimeType(file);
   const isHeicSource =
     sourceMime === "image/heic" || sourceMime === "image/heif";
   const shouldResize = sourceDimensions
@@ -404,8 +450,9 @@ function drawOnCanvas(
   return canvas;
 }
 
-function encodeWebp(
+function encodeCanvasBlob(
   canvas: HTMLCanvasElement,
+  mimeType: OutputImageMimeType,
   quality: number,
 ): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -445,25 +492,19 @@ function encodeWebp(
             return;
           }
 
-          if (blob.type !== "image/webp") {
-            reject(
-              new Error(
-                "Tu navegador no puede generar imágenes WebP. Actualízalo para continuar.",
-              ),
-            );
-            return;
-          }
-
           resolve(blob);
         });
       },
-      "image/webp",
+      mimeType,
       quality,
     );
   });
 }
 
-function toWebpFileName(originalName: string): string {
+function toImageFileName(
+  originalName: string,
+  mimeType: OutputImageMimeType,
+): string {
   const base = originalName
     .replace(/\.[^.]+$/, "")
     .normalize("NFD")
@@ -472,25 +513,27 @@ function toWebpFileName(originalName: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
 
-  return `${base || "imagen"}.webp`;
+  return `${base || "imagen"}.${OUTPUT_EXTENSION_BY_MIME[mimeType]}`;
 }
 
 function buildResult(
   originalFile: File,
   decoded: Pick<DecodedImage, "originalWidth" | "originalHeight">,
   blob: Blob,
+  mimeType: OutputImageMimeType,
   quality: number,
   width: number,
   height: number,
   idealBytes: number,
 ): CompressedImage {
-  const file = new File([blob], toWebpFileName(originalFile.name), {
-    type: "image/webp",
+  const file = new File([blob], toImageFileName(originalFile.name, mimeType), {
+    type: mimeType,
     lastModified: Date.now(),
   });
 
   return {
     file,
+    mimeType,
     originalSize: originalFile.size,
     optimizedSize: file.size,
     originalWidth: decoded.originalWidth,
@@ -505,7 +548,7 @@ function buildResult(
 /**
  * Comprime una imagen en el navegador antes de subirla:
  *  - redimensiona manteniendo la proporción (sin ampliar),
- *  - convierte siempre a WebP,
+ *  - codifica en WebP y, si Safari no lo genera, en JPEG,
  *  - baja la calidad desde 0.85 hasta lograr <= 600 KB,
  *  - si no lo consigue, devuelve el mejor resultado < 1 MB; si ni así alcanza,
  *    reduce las dimensiones progresivamente. Si es imposible, lanza un error
@@ -515,14 +558,6 @@ export async function compressImage(
   file: File,
   options: CompressImageOptions = {},
 ): Promise<CompressedImage> {
-  const sourceMime = getSourceImageMimeType(file);
-
-  if (!isSupportedSourceImageMimeType(sourceMime)) {
-    throw new Error(
-      "Formato no compatible. Usa una imagen JPG, PNG, WebP, HEIC o HEIF.",
-    );
-  }
-
   if (file.size <= 0) {
     throw new Error("El archivo de imagen está vacío.");
   }
@@ -530,6 +565,14 @@ export async function compressImage(
   if (file.size > MAX_SOURCE_IMAGE_FILE_SIZE) {
     throw new Error(
       `La foto original pesa ${formatImageSize(file.size)} y supera el máximo de ${formatImageSize(MAX_SOURCE_IMAGE_FILE_SIZE)}. Elige una foto más ligera.`,
+    );
+  }
+
+  const sourceMime = await resolveSourceImageMimeType(file);
+
+  if (!isSupportedSourceImageMimeType(sourceMime)) {
+    throw new Error(
+      "Formato de imagen no reconocido. Usa una foto JPG, PNG, WebP o HEIC/HEIF.",
     );
   }
 
@@ -558,7 +601,7 @@ export async function compressImage(
   try {
     // Se pasa el ancho máximo para que el navegador pueda decodificar ya
     // reducido y no reservar un bitmap de cámara completo en memoria.
-    decoded = await decodeImage(file, maxWidth);
+    decoded = await decodeImage(file, maxWidth, sourceMime);
   } catch (error) {
     if (
       isHeicSource &&
@@ -579,28 +622,72 @@ export async function compressImage(
     let width = Math.max(1, Math.round(sourceWidth * initialScale));
     let height = Math.max(1, Math.round(sourceHeight * initialScale));
 
+    // Safari/iOS no siempre genera WebP aunque se lo pida a canvas.toBlob:
+    // puede devolver PNG o un tipo vacío. Se comprueba el MIME real del blob
+    // y, si no es WebP, se usa JPEG respetando el mismo límite de tamaño.
+    let useJpegFallback = false;
+
+    const encodeCandidate = async (
+      canvas: HTMLCanvasElement,
+      quality: number,
+    ): Promise<{ blob: Blob; mimeType: OutputImageMimeType }> => {
+      if (!useJpegFallback) {
+        const webpBlob = await encodeCanvasBlob(canvas, "image/webp", quality);
+        const webpMimeType = await resolveBlobMimeType(webpBlob);
+
+        if (webpMimeType === "image/webp") {
+          return { blob: webpBlob, mimeType: "image/webp" };
+        }
+
+        useJpegFallback = true;
+      }
+
+      const jpegBlob = await encodeCanvasBlob(canvas, "image/jpeg", quality);
+      const jpegMimeType = await resolveBlobMimeType(jpegBlob);
+
+      if (jpegMimeType !== "image/jpeg") {
+        throw new Error(
+          "Tu navegador no puede generar imágenes WebP ni JPEG. Actualízalo o convierte la foto a JPG antes de subirla.",
+        );
+      }
+
+      return { blob: jpegBlob, mimeType: "image/jpeg" };
+    };
+
     for (let round = 0; round < MAX_DOWNSCALE_ROUNDS; round += 1) {
       const canvas = drawOnCanvas(decoded.source, width, height);
 
       try {
-        let bestUnderLimit: { blob: Blob; quality: number } | null = null;
+        let bestUnderLimit: {
+          blob: Blob;
+          mimeType: OutputImageMimeType;
+          quality: number;
+        } | null = null;
 
         for (const quality of QUALITY_STEPS) {
-          const blob = await encodeWebp(canvas, quality);
+          const encoded = await encodeCandidate(canvas, quality);
 
-          if (blob.size >= maxBytes) {
+          if (encoded.blob.size >= maxBytes) {
             continue;
           }
 
-          if (!bestUnderLimit || blob.size < bestUnderLimit.blob.size) {
-            bestUnderLimit = { blob, quality };
+          if (
+            !bestUnderLimit ||
+            encoded.blob.size < bestUnderLimit.blob.size
+          ) {
+            bestUnderLimit = {
+              blob: encoded.blob,
+              mimeType: encoded.mimeType,
+              quality,
+            };
           }
 
-          if (blob.size <= idealBytes) {
+          if (encoded.blob.size <= idealBytes) {
             return buildResult(
               file,
               decoded,
-              blob,
+              encoded.blob,
+              encoded.mimeType,
               quality,
               width,
               height,
@@ -614,6 +701,7 @@ export async function compressImage(
             file,
             decoded,
             bestUnderLimit.blob,
+            bestUnderLimit.mimeType,
             bestUnderLimit.quality,
             width,
             height,

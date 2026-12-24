@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 interface ImageUploadFieldProps {
   value: string;
   onChange: (value: string) => void;
-  /** Recibe el archivo WebP optimizado (o null al quitarlo) para subirlo al guardar. */
+  /** Recibe el archivo optimizado (WebP o JPEG) para subirlo al guardar. */
   onFileChange?: (file: File | null) => void;
   variant?: "product" | "banner";
   label?: string;
@@ -36,10 +36,11 @@ interface ImageUploadFieldProps {
 }
 
 const DEFAULT_HINT =
-  "JPG, PNG, WebP o HEIC. Se optimiza a WebP (< 1 MB) antes de subirse.";
+  "JPG, PNG, WebP o HEIC. Se optimiza a WebP o JPEG (< 1 MB) antes de subirse.";
 
-const ACCEPTED_IMAGE_TYPES =
-  "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
+// En iOS, el selector de Fotos filtra de forma fiable solo con image/*.
+// El formato real se valida después por magic bytes antes de decodificar.
+const ACCEPTED_IMAGE_TYPES = "image/*";
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -100,8 +101,8 @@ export function ImageUploadField({
       // En móvil conviene repintar el spinner antes de decodificar la foto.
       await yieldToBrowser();
 
-      // Obligatorio: toda foto se redimensiona y convierte a WebP (< 1 MB)
-      // antes de guardarla o enviarla al servidor.
+      // Obligatorio: toda foto se redimensiona y optimiza a WebP o JPEG
+      // (< 1 MB) antes de guardarla o enviarla al servidor.
       const compressed =
         variant === "banner"
           ? await compressBannerImage(file)
@@ -180,6 +181,8 @@ export function ImageUploadField({
           (1 - compression.optimizedSize / compression.originalSize) * 100,
         )
       : 0;
+  const optimizedFormat =
+    compression?.mimeType === "image/jpeg" ? "JPEG" : "WebP";
 
   return (
     <div className={uploadStyles.root}>
@@ -296,7 +299,8 @@ export function ImageUploadField({
                 </dl>
 
                 <p className={uploadStyles.metaLine}>
-                  WebP · {compression.width} × {compression.height} px · calidad{" "}
+                  {optimizedFormat} · {compression.width} ×{" "}
+                  {compression.height} px · calidad{" "}
                   {Math.round(compression.quality * 100)}%
                 </p>
                 <p
@@ -349,7 +353,7 @@ export function ImageUploadField({
                 : "Haz clic o arrastra una imagen aquí"}
             </span>
             <span className={uploadStyles.dropHint}>
-              JPG, PNG, WebP o HEIC · salida WebP
+              JPG, PNG, WebP o HEIC · salida WebP o JPEG
             </span>
           </label>
         )}

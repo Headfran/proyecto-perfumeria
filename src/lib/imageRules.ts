@@ -13,7 +13,7 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
 export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
 
 /**
- * Formatos que el cliente intenta decodificar antes de convertir a WebP.
+ * Formatos que el cliente intenta decodificar antes de optimizarlos.
  * HEIC/HEIF se incluyen porque las cámaras de iPhone los generan: si el
  * navegador sabe leerlos se optimizan; si no, se muestra un error claro.
  * El servidor sigue aceptando únicamente WebP/JPEG/PNG ya optimizados.
@@ -23,6 +23,18 @@ export const SOURCE_IMAGE_MIME_TYPES = [
   "image/heic",
   "image/heif",
 ] as const;
+
+/** Formatos que puede producir el canvas (WebP con fallback JPEG en iOS). */
+export const OUTPUT_IMAGE_MIME_TYPES = ["image/webp", "image/jpeg"] as const;
+
+export type OutputImageMimeType = (typeof OUTPUT_IMAGE_MIME_TYPES)[number];
+
+export type DetectedImageMimeType =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "image/heic"
+  | "image/heif";
 
 /** Límite duro de subida: cualquier archivo de más de 1 MiB se rechaza. */
 export const MAX_IMAGE_FILE_SIZE = 1024 * 1024;
@@ -86,6 +98,61 @@ export function getSourceImageMimeType(file: {
 
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   return EXTENSION_IMAGE_MIME_TYPES[extension] ?? declared;
+}
+
+function asciiBytes(bytes: Uint8Array, start: number, length: number): string {
+  let value = "";
+
+  for (let index = 0; index < length; index += 1) {
+    value += String.fromCharCode(bytes[start + index]);
+  }
+
+  return value;
+}
+
+/**
+ * Detecta el formato real por magic bytes. Es la fuente de verdad en iOS,
+ * donde File.type puede llegar vacío y el nombre de la foto de Fotos puede
+ * no tener extensión (p. ej. "copy_08066B5B-...").
+ */
+export function detectImageMimeTypeFromBytes(
+  bytes: Uint8Array,
+): DetectedImageMimeType | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "image/png";
+  }
+
+  if (
+    bytes.length >= 12 &&
+    asciiBytes(bytes, 0, 4) === "RIFF" &&
+    asciiBytes(bytes, 8, 4) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+
+  if (bytes.length >= 12 && asciiBytes(bytes, 4, 4) === "ftyp") {
+    const brand = asciiBytes(bytes, 8, 4);
+
+    if (brand === "heic" || brand === "heix" || brand === "hevc" || brand === "hevx") {
+      return "image/heic";
+    }
+
+    if (brand === "mif1" || brand === "msf1") {
+      return "image/heif";
+    }
+  }
+
+  return null;
 }
 
 /** Formatea bytes para mostrarlos en el formulario del panel. */
