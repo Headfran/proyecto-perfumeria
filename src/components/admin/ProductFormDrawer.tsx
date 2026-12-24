@@ -608,7 +608,7 @@ export function ProductFormDrawer({
               onFileChange={setImageFile}
               variant="product"
               label="Imagen del producto"
-              hint="JPG, PNG, WebP o HEIC. Se optimiza a WebP (máx. 1200 px de ancho y menos de 1 MB). Se recomienda una foto vertical (4:5)."
+              hint="Sube una foto desde tu galería o cámara."
               error={errors.image}
               onProcessingChange={setIsImageProcessing}
             />

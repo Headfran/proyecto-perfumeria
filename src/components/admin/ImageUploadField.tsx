@@ -6,7 +6,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import { ArrowRight, CircleCheck, ImagePlus, Loader2 } from "lucide-react";
+import { ImagePlus, Loader2 } from "lucide-react";
 import uploadStyles from "@/components/admin/ImageUploadField.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -18,15 +18,13 @@ import {
 import {
   compressBannerImage,
   compressProductImage,
-  type CompressedImage,
 } from "@/lib/imageCompression";
-import { formatImageSize } from "@/lib/imageRules";
 import { cn } from "@/lib/utils";
 
 interface ImageUploadFieldProps {
   value: string;
   onChange: (value: string) => void;
-  /** Recibe el archivo optimizado (WebP o JPEG) para subirlo al guardar. */
+  /** Recibe el archivo listo para subir al guardar. */
   onFileChange?: (file: File | null) => void;
   variant?: "product" | "banner";
   label?: string;
@@ -35,8 +33,7 @@ interface ImageUploadFieldProps {
   onProcessingChange?: (processing: boolean) => void;
 }
 
-const DEFAULT_HINT =
-  "JPG, PNG, WebP o HEIC. Se optimiza a WebP o JPEG (< 1 MB) antes de subirse.";
+const DEFAULT_HINT = "Sube una foto desde tu galería o cámara.";
 
 // En iOS, el selector de Fotos filtra de forma fiable solo con image/*.
 // El formato real se valida después por magic bytes antes de decodificar.
@@ -52,12 +49,12 @@ function readAsDataUrl(file: File): Promise<string> {
         return;
       }
 
-      reject(new Error("No se pudo leer la imagen optimizada."));
+      reject(new Error("No se pudo leer la imagen."));
     };
 
     reader.onerror = () =>
       reject(
-        reader.error ?? new Error("No se pudo leer la imagen optimizada."),
+        reader.error ?? new Error("No se pudo leer la imagen."),
       );
 
     reader.readAsDataURL(file);
@@ -90,7 +87,6 @@ export function ImageUploadField({
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [compression, setCompression] = useState<CompressedImage | null>(null);
 
   const handleFile = async (file: File) => {
     setLocalError(null);
@@ -109,7 +105,6 @@ export function ImageUploadField({
           : await compressProductImage(file);
       const dataUrl = await readAsDataUrl(compressed.file);
 
-      setCompression(compressed);
       onFileChange?.(compressed.file);
       onChange(dataUrl);
     } catch (error) {
@@ -126,7 +121,6 @@ export function ImageUploadField({
 
   const handleRemove = () => {
     setLocalError(null);
-    setCompression(null);
     onFileChange?.(null);
     onChange("");
   };
@@ -175,14 +169,6 @@ export function ImageUploadField({
     : hint
       ? `${inputId}-hint`
       : undefined;
-  const savingsPercent =
-    compression && compression.originalSize > 0
-      ? Math.round(
-          (1 - compression.optimizedSize / compression.originalSize) * 100,
-        )
-      : 0;
-  const optimizedFormat =
-    compression?.mimeType === "image/jpeg" ? "JPEG" : "WebP";
 
   return (
     <div className={uploadStyles.root}>
@@ -235,7 +221,7 @@ export function ImageUploadField({
                     className={uploadStyles.spin}
                   />
                   <span className={uploadStyles.processingText}>
-                    Optimizando
+                    Procesando
                   </span>
                 </div>
               ) : null}
@@ -264,63 +250,6 @@ export function ImageUploadField({
                 Quitar
               </button>
             </div>
-
-            {compression && !isProcessing ? (
-              <div
-                className={uploadStyles.result}
-                role="status"
-                aria-live="polite"
-              >
-                <dl
-                  className={uploadStyles.sizeComparison}
-                  aria-label="Tamaño original y tamaño optimizado"
-                >
-                  <div className={uploadStyles.sizeItem}>
-                    <dt>Original</dt>
-                    <dd>{formatImageSize(compression.originalSize)}</dd>
-                  </div>
-                  <div aria-hidden="true" className={uploadStyles.sizeArrow}>
-                    <ArrowRight size={15} strokeWidth={1.6} />
-                  </div>
-                  <div
-                    className={cn(
-                      uploadStyles.sizeItem,
-                      uploadStyles.sizeItemOptimized,
-                    )}
-                  >
-                    <dt>Optimizada</dt>
-                    <dd>{formatImageSize(compression.optimizedSize)}</dd>
-                  </div>
-                  {savingsPercent > 0 ? (
-                    <span className={uploadStyles.savings}>
-                      −{savingsPercent}%
-                    </span>
-                  ) : null}
-                </dl>
-
-                <p className={uploadStyles.metaLine}>
-                  {optimizedFormat} · {compression.width} ×{" "}
-                  {compression.height} px · calidad{" "}
-                  {Math.round(compression.quality * 100)}%
-                </p>
-                <p
-                  className={cn(
-                    uploadStyles.targetLine,
-                    !compression.meetsIdealTarget &&
-                      uploadStyles.targetLineMuted,
-                  )}
-                >
-                  <CircleCheck
-                    aria-hidden="true"
-                    size={13}
-                    strokeWidth={1.6}
-                  />
-                  {compression.meetsIdealTarget
-                    ? "Dentro del objetivo (≤ 600 KB)."
-                    : "Bajo el límite de 1 MB (objetivo ideal: ≤ 600 KB)."}
-                </p>
-              </div>
-            ) : null}
           </div>
         ) : (
           <label
@@ -349,11 +278,8 @@ export function ImageUploadField({
             </span>
             <span className={uploadStyles.dropTitle}>
               {isProcessing
-                ? "Optimizando imagen..."
+                ? "Procesando imagen..."
                 : "Haz clic o arrastra una imagen aquí"}
-            </span>
-            <span className={uploadStyles.dropHint}>
-              JPG, PNG, WebP o HEIC · salida WebP o JPEG
             </span>
           </label>
         )}

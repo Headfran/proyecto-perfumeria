@@ -90,7 +90,7 @@ export function BannerFormDrawer({
   const linkHint =
     "Usa #catalogo, una ruta interna (/...) o una URL https://...";
   const imageHint =
-    "JPG, PNG o WebP. Se optimiza a WebP (máx. 1920 px de ancho y menos de 1 MB). Se recomienda una imagen horizontal 16:9.";
+    "Sube una imagen horizontal desde tu galería o cámara.";
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
