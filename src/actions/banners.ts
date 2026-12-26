@@ -2,8 +2,12 @@
 
 import { ActionError, actionFailure } from "@/lib/action-result";
 import { getSession } from "@/lib/auth";
+import {
+  BANNER_WHATSAPP_MESSAGE_MAX_LENGTH,
+  buildBannerLink,
+  normalizeSafeExternalUrl,
+} from "@/lib/banner-actions";
 import { withDb, withTransaction } from "@/lib/db";
-import { normalizeBannerLink } from "@/lib/link";
 import { revalidateStorefrontAndAdmin } from "@/lib/revalidate";
 import {
   deleteImage,
@@ -12,7 +16,8 @@ import {
   type UploadImageResult,
 } from "@/lib/storage/r2";
 import { isUuid } from "@/lib/validation";
-import type { ActionResult, BannerInput } from "@/types";
+import type { Client } from "pg";
+import type { ActionResult, BannerAction, BannerInput } from "@/types";
 
 const UNAUTHORIZED_MESSAGE =
   "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
@@ -22,9 +27,113 @@ interface NormalizedBannerInput {
   title: string;
   subtitle: string;
   buttonText: string;
-  link: string;
+  action: BannerAction;
   isActive?: boolean;
   imageFile: File | null;
+}
+
+const SUBCATEGORY_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Valida la acción del botón recibida del cliente (nunca confiar en su forma). */
+function normalizeBannerAction(input: unknown): BannerAction {
+  if (!input || typeof input !== "object") {
+    throw new ActionError("Elige qué debe hacer el botón.", "action");
+  }
+
+  const raw = input as Record<string, unknown>;
+
+  if (raw.type === "section") {
+    if (raw.section === "catalog" || raw.section === "footer") {
+      return { type: "section", section: raw.section };
+    }
+
+    if (raw.section === "catalog_filtered") {
+      const categoryId =
+        typeof raw.categoryId === "string" ? raw.categoryId.trim() : "";
+
+      if (!categoryId) {
+        throw new ActionError(
+          "Elige una categoría para el catálogo filtrado.",
+          "categoryId",
+        );
+      }
+
+      const rawSubcategory =
+        typeof raw.subcategory === "string" ? raw.subcategory.trim() : "";
+
+      if (
+        rawSubcategory &&
+        !SUBCATEGORY_SLUG_PATTERN.test(rawSubcategory)
+      ) {
+        throw new ActionError(
+          "La subcategoría elegida no es válida.",
+          "subcategory",
+        );
+      }
+
+      return {
+        type: "section",
+        section: "catalog_filtered",
+        categoryId,
+        subcategory: rawSubcategory || null,
+      };
+    }
+
+    throw new ActionError(
+      "Elige a qué parte de la página debe llevar el botón.",
+      "action",
+    );
+  }
+
+  if (raw.type === "social") {
+    if (
+      raw.network !== "whatsapp" &&
+      raw.network !== "instagram" &&
+      raw.network !== "facebook"
+    ) {
+      throw new ActionError("Elige una red social válida.", "socialNetwork");
+    }
+
+    if (raw.network === "whatsapp") {
+      const message =
+        typeof raw.message === "string" ? raw.message.trim() : "";
+
+      if (message.length > BANNER_WHATSAPP_MESSAGE_MAX_LENGTH) {
+        throw new ActionError(
+          `El mensaje de WhatsApp no puede superar los ${BANNER_WHATSAPP_MESSAGE_MAX_LENGTH} caracteres.`,
+          "whatsappMessage",
+        );
+      }
+
+      return { type: "social", network: "whatsapp", message };
+    }
+
+    return { type: "social", network: raw.network };
+  }
+
+  if (raw.type === "external") {
+    const rawUrl = typeof raw.url === "string" ? raw.url.trim() : "";
+
+    if (!rawUrl) {
+      throw new ActionError(
+        "Escribe el enlace externo al que debe llevar el botón.",
+        "externalUrl",
+      );
+    }
+
+    const url = normalizeSafeExternalUrl(rawUrl);
+
+    if (!url) {
+      throw new ActionError(
+        "Escribe un enlace válido que empiece por http:// o https://.",
+        "externalUrl",
+      );
+    }
+
+    return { type: "external", url };
+  }
+
+  throw new ActionError("Elige qué debe hacer el botón.", "action");
 }
 
 function normalizeBannerInput(input: BannerInput): NormalizedBannerInput {
@@ -46,22 +155,7 @@ function normalizeBannerInput(input: BannerInput): NormalizedBannerInput {
     typeof input.subtitle === "string" ? input.subtitle.trim() : "";
   const buttonText =
     typeof input.buttonText === "string" ? input.buttonText.trim() : "";
-  const rawLink = typeof input.link === "string" ? input.link.trim() : "";
-  const link = normalizeBannerLink(rawLink);
-
-  if (rawLink && !link) {
-    throw new ActionError(
-      "Usa un enlace válido: #ancla, ruta interna o URL https://...",
-      "link",
-    );
-  }
-
-  if (buttonText && !link) {
-    throw new ActionError(
-      "Añade un enlace para el botón o deja el texto del botón vacío.",
-      "link",
-    );
-  }
+  const action = normalizeBannerAction(input.action);
 
   if (input.isActive !== undefined && typeof input.isActive !== "boolean") {
     throw new ActionError("El estado del banner no es válido.", "isActive");
@@ -72,10 +166,85 @@ function normalizeBannerInput(input: BannerInput): NormalizedBannerInput {
     title,
     subtitle,
     buttonText,
-    link,
+    action,
     isActive: input.isActive,
     imageFile: input.imageFile ?? null,
   };
+}
+
+interface BannerLegacySettings {
+  whatsappNumber: string;
+  instagramUrl: string;
+  facebookUrl: string;
+}
+
+async function loadBannerLegacySettings(
+  client: Client,
+): Promise<BannerLegacySettings> {
+  const result = await client.query<{
+    whatsapp_number: string;
+    instagram_url: string;
+    facebook_url: string;
+  }>(
+    `SELECT whatsapp_number, instagram_url, facebook_url
+     FROM store_settings
+     WHERE id = 1`,
+  );
+  const row = result.rows[0];
+
+  return {
+    whatsappNumber: row?.whatsapp_number ?? "",
+    instagramUrl: row?.instagram_url ?? "",
+    facebookUrl: row?.facebook_url ?? "",
+  };
+}
+
+/** Comprueba en la BD que la categoría/subcategoría del filtro existan. */
+async function validateBannerActionReferences(
+  client: Client,
+  action: BannerAction,
+): Promise<void> {
+  if (
+    action.type !== "section" ||
+    action.section !== "catalog_filtered"
+  ) {
+    return;
+  }
+
+  if (!isUuid(action.categoryId)) {
+    throw new ActionError(
+      "La categoría elegida ya no está disponible. Elige otra.",
+      "categoryId",
+    );
+  }
+
+  const category = await client.query(
+    "SELECT 1 FROM categories WHERE id = $1",
+    [action.categoryId],
+  );
+
+  if (category.rowCount === 0) {
+    throw new ActionError(
+      "La categoría elegida ya no está disponible. Elige otra.",
+      "categoryId",
+    );
+  }
+
+  if (action.subcategory) {
+    const subcategory = await client.query(
+      `SELECT 1
+       FROM subcategories
+       WHERE category_id = $1 AND slug = $2`,
+      [action.categoryId, action.subcategory],
+    );
+
+    if (subcategory.rowCount === 0) {
+      throw new ActionError(
+        "La subcategoría elegida ya no está disponible para esa categoría.",
+        "subcategory",
+      );
+    }
+  }
 }
 
 async function cleanupUploadedImage(
@@ -145,6 +314,10 @@ export async function saveBannerAction(
     bannerId = await withDb(async (client) =>
       withTransaction(client, async (transaction) => {
         if (data.id) {
+          await validateBannerActionReferences(transaction, data.action);
+          const settings = await loadBannerLegacySettings(transaction);
+          const link = buildBannerLink(data.action, settings);
+          const actionMeta = JSON.stringify(data.action);
           const existing = await transaction.query<{
             id: string;
             image_key: string | null;
@@ -162,10 +335,14 @@ export async function saveBannerAction(
             data.title,
             data.subtitle,
             data.buttonText,
-            data.link,
+            data.action.type,
+            actionMeta,
+            link,
           ];
           let sql = `UPDATE banners
-                     SET title = $2, subtitle = $3, button_text = $4, link = $5`;
+                     SET title = $2, subtitle = $3, button_text = $4,
+                         cta_action_type = $5, cta_action_meta = $6::jsonb,
+                         link = $7`;
 
           if (typeof data.isActive === "boolean") {
             params.push(data.isActive);
@@ -182,20 +359,25 @@ export async function saveBannerAction(
           return data.id;
         }
 
+        await validateBannerActionReferences(transaction, data.action);
+        const settings = await loadBannerLegacySettings(transaction);
+        const link = buildBannerLink(data.action, settings);
         const orderResult = await transaction.query<{ next_order: number }>(
           "SELECT COALESCE(MAX(sort_order), 0)::int + 10 AS next_order FROM banners",
         );
         const inserted = await transaction.query<{ id: string }>(
           `INSERT INTO banners
-             (title, subtitle, button_text, link, sort_order, is_active,
-              image_url, image_key)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             (title, subtitle, button_text, cta_action_type, cta_action_meta,
+              link, sort_order, is_active, image_url, image_key)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)
            RETURNING id`,
           [
             data.title,
             data.subtitle,
             data.buttonText,
-            data.link,
+            data.action.type,
+            JSON.stringify(data.action),
+            link,
             orderResult.rows[0].next_order,
             data.isActive ?? true,
             uploadedImage?.imageUrl,

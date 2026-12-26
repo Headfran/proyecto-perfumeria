@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useStore } from "@/context/StoreContext";
 import {
   productMatchesSearch,
@@ -51,19 +51,26 @@ export interface CatalogFiltersModel {
  * recibe del servidor en cada petición.
  */
 export function useCatalogFilters(): CatalogFiltersModel {
-  const { products, categories, subcategories, searchQuery, setSearchQuery } =
-    useStore();
-  const [activeCategoryState, setActiveCategoryState] =
-    useState<string>(CATALOG_ALL_FILTER);
-  const [activeSubcategoryState, setActiveSubcategoryState] =
-    useState<string>(CATALOG_ALL_SUBCATEGORY);
-  const [sort, setSort] = useState<CatalogSort>("destacados");
+  const {
+    products,
+    categories,
+    subcategories,
+    searchQuery,
+    setSearchQuery,
+    catalogCategoryState,
+    catalogSubcategoryState,
+    catalogSort,
+    setCatalogCategoryState,
+    setCatalogSubcategoryState,
+    setCatalogSort,
+    resetCatalogFilters,
+  } = useStore();
 
   // Si la categoría activa se elimina del panel, se vuelve a "Todos".
   const activeCategory =
-    activeCategoryState === CATALOG_ALL_FILTER ||
-    categories.some((category) => category.id === activeCategoryState)
-      ? activeCategoryState
+    catalogCategoryState === CATALOG_ALL_FILTER ||
+    categories.some((category) => category.id === catalogCategoryState)
+      ? catalogCategoryState
       : CATALOG_ALL_FILTER;
 
   const subcategoryOptions = useMemo<SubcategoryFilterOption[]>(() => {
@@ -114,11 +121,11 @@ export function useCatalogFilters(): CatalogFiltersModel {
 
   // Si la subcategoría activa no existe para la categoría actual, se limpia.
   const activeSubcategory =
-    activeSubcategoryState !== CATALOG_ALL_SUBCATEGORY &&
+    catalogSubcategoryState !== CATALOG_ALL_SUBCATEGORY &&
     subcategoryOptions.some(
-      (option) => option.slug === activeSubcategoryState,
+      (option) => option.slug === catalogSubcategoryState,
     )
-      ? activeSubcategoryState
+      ? catalogSubcategoryState
       : CATALOG_ALL_SUBCATEGORY;
 
   const tokens = useMemo(
@@ -232,8 +239,8 @@ export function useCatalogFilters(): CatalogFiltersModel {
   );
 
   const sortedProducts = useMemo(
-    () => sortProducts(categoryProducts, sort),
-    [categoryProducts, sort],
+    () => sortProducts(categoryProducts, catalogSort),
+    [categoryProducts, catalogSort],
   );
 
   const hasActiveFilters =
@@ -249,34 +256,40 @@ export function useCatalogFilters(): CatalogFiltersModel {
           ? categoryId
           : CATALOG_ALL_FILTER;
 
-      setActiveCategoryState(nextCategory);
+      setCatalogCategoryState(nextCategory);
       // Mantiene la subcategoría si existe en la nueva categoría ("Dama" sigue
       // siendo "Dama" al pasar de Árabes a Nicho); si no, vuelve a todas.
-      setActiveSubcategoryState((previous) => {
-        if (!previous) {
-          return previous;
-        }
+      if (!catalogSubcategoryState) {
+        return;
+      }
 
-        const existsInNextCategory =
-          nextCategory === CATALOG_ALL_FILTER
-            ? subcategories.some(
-                (subcategory) => subcategory.slug === previous,
-              )
-            : subcategories.some(
-                (subcategory) =>
-                  subcategory.categoryId === nextCategory &&
-                  subcategory.slug === previous,
-              );
+      const existsInNextCategory =
+        nextCategory === CATALOG_ALL_FILTER
+          ? subcategories.some(
+              (subcategory) => subcategory.slug === catalogSubcategoryState,
+            )
+          : subcategories.some(
+              (subcategory) =>
+                subcategory.categoryId === nextCategory &&
+                subcategory.slug === catalogSubcategoryState,
+            );
 
-        return existsInNextCategory ? previous : CATALOG_ALL_SUBCATEGORY;
-      });
+      if (!existsInNextCategory) {
+        setCatalogSubcategoryState(CATALOG_ALL_SUBCATEGORY);
+      }
     },
-    [categories, subcategories],
+    [
+      categories,
+      subcategories,
+      catalogSubcategoryState,
+      setCatalogCategoryState,
+      setCatalogSubcategoryState,
+    ],
   );
 
   const setActiveSubcategory = useCallback(
     (subcategorySlug: string) => {
-      setActiveSubcategoryState(
+      setCatalogSubcategoryState(
         subcategorySlug === CATALOG_ALL_SUBCATEGORY ||
           subcategoryOptions.some(
             (option) => option.slug === subcategorySlug,
@@ -285,15 +298,12 @@ export function useCatalogFilters(): CatalogFiltersModel {
           : CATALOG_ALL_SUBCATEGORY,
       );
     },
-    [subcategoryOptions],
+    [subcategoryOptions, setCatalogSubcategoryState],
   );
 
   const clearFilters = useCallback(() => {
-    setActiveCategoryState(CATALOG_ALL_FILTER);
-    setActiveSubcategoryState(CATALOG_ALL_SUBCATEGORY);
-    setSort("destacados");
-    setSearchQuery("");
-  }, [setSearchQuery]);
+    resetCatalogFilters();
+  }, [resetCatalogFilters]);
 
   return {
     query: searchQuery,
@@ -301,7 +311,7 @@ export function useCatalogFilters(): CatalogFiltersModel {
     subcategories: subcategoryOptions,
     activeCategory,
     activeSubcategory,
-    sort,
+    sort: catalogSort,
     categoryCounts,
     subcategoryCounts,
     allProducts: products,
@@ -312,7 +322,7 @@ export function useCatalogFilters(): CatalogFiltersModel {
     setQuery: setSearchQuery,
     setActiveCategory,
     setActiveSubcategory,
-    setSort,
+    setSort: setCatalogSort,
     clearFilters,
   };
 }

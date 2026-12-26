@@ -23,8 +23,15 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
+import { describeBannerAction } from "@/lib/banner-actions";
 import { cn } from "@/lib/utils";
-import type { ActionResult, Banner } from "@/types";
+import type {
+  ActionResult,
+  Banner,
+  Category,
+  StoreSettings,
+  Subcategory,
+} from "@/types";
 
 type BannerEditor =
   | { mode: "create" }
@@ -32,9 +39,17 @@ type BannerEditor =
 
 interface BannersPanelProps {
   banners: Banner[];
+  categories: Category[];
+  subcategories: Subcategory[];
+  settings: StoreSettings;
 }
 
-export function BannersPanel({ banners }: BannersPanelProps) {
+export function BannersPanel({
+  banners,
+  categories,
+  subcategories,
+  settings,
+}: BannersPanelProps) {
   const router = useRouter();
   const { notify } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -296,14 +311,19 @@ export function BannersPanel({ banners }: BannersPanelProps) {
                       </span>
                     </span>
                     <span>
-                      Enlace:{" "}
+                      Destino:{" "}
                       <span
                         className={cn(
                           bannersStyles.metaValue,
                           bannersStyles.metaValueLink,
                         )}
                       >
-                        {banner.link || "sin enlace"}
+                        {describeBannerAction(
+                          banner,
+                          settings,
+                          categories,
+                          subcategories,
+                        )}
                       </span>
                     </span>
                   </div>
@@ -318,6 +338,9 @@ export function BannersPanel({ banners }: BannersPanelProps) {
         <BannerFormDrawer
           key={editor.mode === "edit" ? editor.banner.id : "new"}
           banner={editor.mode === "edit" ? editor.banner : undefined}
+          categories={categories}
+          subcategories={subcategories}
+          settings={settings}
           onClose={() => setEditor(null)}
         />
       ) : null}

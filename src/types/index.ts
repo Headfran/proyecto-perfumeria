@@ -88,12 +88,40 @@ export interface Product {
   imageKey: string | null;
 }
 
+export type BannerActionType = "section" | "social" | "external";
+
+export type BannerSectionTarget = "catalog" | "catalog_filtered" | "footer";
+
+export type BannerSocialNetwork = "whatsapp" | "instagram" | "facebook";
+
+/**
+ * Destino configurado para el botón de un banner. El valor viaja al frontend
+ * ya normalizado; la Server Action valida cada variante contra la BD.
+ */
+export type BannerAction =
+  | { type: "section"; section: "catalog" | "footer" }
+  | {
+      type: "section";
+      section: "catalog_filtered";
+      categoryId: string;
+      /** Slug de la subcategoría o null para "Todas". */
+      subcategory: string | null;
+    }
+  | { type: "social"; network: "whatsapp"; message: string }
+  | { type: "social"; network: "instagram" | "facebook" }
+  | { type: "external"; url: string };
+
 export interface Banner {
   id: string;
   title: string;
   subtitle: string;
   buttonText: string;
+  /**
+   * Enlace heredado (ancla/ruta/URL) que se mantiene sincronizado con la
+   * acción para compatibilidad con consumidores antiguos.
+   */
   link: string;
+  action: BannerAction;
   sortOrder: number;
   isActive: boolean;
   image: string;
@@ -118,6 +146,7 @@ export interface StoreSettings {
   whatsappNumber: string;
   instagramUrl: string;
   tiktokUrl: string;
+  facebookUrl: string;
 }
 
 export type AddToCartResult =
@@ -171,7 +200,7 @@ export interface BannerInput {
   title: string;
   subtitle: string;
   buttonText: string;
-  link: string;
+  action: BannerAction;
   isActive?: boolean;
   /** Archivo ya optimizado en el cliente (WebP, < 1 MB). */
   imageFile?: File | null;

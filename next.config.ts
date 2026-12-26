@@ -28,7 +28,11 @@ const nextConfig: NextConfig = {
 };
 
 // Habilita los bindings de Cloudflare (Hyperdrive, etc.) durante `next dev`.
-// En build/producción el worker de OpenNext inyecta el contexto real.
-initOpenNextCloudflareForDev();
+// En build/producción el worker de OpenNext inyecta el contexto real; sin este
+// guardia el inicializador de desarrollo arranca wrangler/workerd también en
+// `next build`, donde es innecesario.
+if (process.env.NODE_ENV === "development") {
+  initOpenNextCloudflareForDev();
+}
 
 export default nextConfig;

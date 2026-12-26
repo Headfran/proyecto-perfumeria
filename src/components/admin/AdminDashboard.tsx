@@ -263,7 +263,12 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
                   />
                 ) : null}
                 {activeTab === "banners" ? (
-                  <BannersPanel banners={banners} />
+                  <BannersPanel
+                    banners={banners}
+                    categories={categories}
+                    subcategories={subcategories}
+                    settings={settings}
+                  />
                 ) : null}
               </div>
             </div>

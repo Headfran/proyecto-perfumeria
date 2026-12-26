@@ -1,6 +1,7 @@
 "use server";
 
 import { getSession } from "@/lib/auth";
+import { parseStoredBannerAction } from "@/lib/banner-actions";
 import { withDb } from "@/lib/db";
 import type {
   AdminDashboardData,
@@ -62,6 +63,8 @@ interface BannerRow {
   subtitle: string;
   button_text: string;
   link: string;
+  cta_action_type: string;
+  cta_action_meta: unknown;
   sort_order: number;
   is_active: boolean;
   image_url: string;
@@ -74,6 +77,7 @@ interface SettingsRow {
   whatsapp_number: string;
   instagram_url: string;
   tiktok_url: string;
+  facebook_url: string;
 }
 
 const EMPTY_NOTES: ProductNotes = { top: [], heart: [], base: [] };
@@ -84,6 +88,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   whatsappNumber: "",
   instagramUrl: "",
   tiktokUrl: "",
+  facebookUrl: "",
 };
 
 async function loadCategories(client: Client): Promise<Category[]> {
@@ -187,8 +192,8 @@ async function loadBanners(
   onlyActive: boolean,
 ): Promise<Banner[]> {
   const result = await client.query<BannerRow>(
-    `SELECT id, title, subtitle, button_text, link, sort_order, is_active,
-            image_url, image_key
+    `SELECT id, title, subtitle, button_text, link, cta_action_type,
+            cta_action_meta, sort_order, is_active, image_url, image_key
      FROM banners
      ${onlyActive ? "WHERE is_active = TRUE" : ""}
      ORDER BY sort_order ASC, created_at ASC, id ASC`,
@@ -200,6 +205,11 @@ async function loadBanners(
     subtitle: row.subtitle,
     buttonText: row.button_text,
     link: row.link,
+    action: parseStoredBannerAction(
+      row.cta_action_type,
+      row.cta_action_meta,
+      row.link,
+    ),
     sortOrder: row.sort_order,
     isActive: row.is_active,
     image: row.image_url,
@@ -210,7 +220,7 @@ async function loadBanners(
 async function loadSettings(client: Client): Promise<StoreSettings> {
   const result = await client.query<SettingsRow>(
     `SELECT currency, exchange_rate::float8 AS exchange_rate,
-            whatsapp_number, instagram_url, tiktok_url
+            whatsapp_number, instagram_url, tiktok_url, facebook_url
      FROM store_settings
      WHERE id = 1`,
   );
@@ -226,6 +236,7 @@ async function loadSettings(client: Client): Promise<StoreSettings> {
     whatsappNumber: row.whatsapp_number,
     instagramUrl: row.instagram_url,
     tiktokUrl: row.tiktok_url,
+    facebookUrl: row.facebook_url,
   };
 }
 

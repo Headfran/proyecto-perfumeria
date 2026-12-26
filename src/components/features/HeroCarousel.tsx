@@ -6,6 +6,7 @@ import {
   useState,
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import Image from "next/image";
@@ -14,7 +15,11 @@ import { GoldWaves } from "@/components/features/GoldWaves";
 import heroStyles from "@/components/features/HeroCarousel.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useStore } from "@/context/StoreContext";
-import { isExternalHref, isSafeHref } from "@/lib/link";
+import {
+  getBannerActionHref,
+  resolveBannerAction,
+  type ResolvedBannerAction,
+} from "@/lib/banner-actions";
 import type { Banner } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +40,8 @@ type Slide =
  * Debajo van las ondas doradas, el eslogan y el botón para ver el catálogo.
  */
 export function HeroCarousel() {
-  const { banners } = useStore();
+  const { banners, settings, applyCatalogPreset, resetCatalogFilters } =
+    useStore();
 
   const slides: Slide[] = [
     { kind: "brand", id: "brand" },
@@ -97,6 +103,39 @@ export function HeroCarousel() {
 
   const goToNext = () => goTo(activeIndex + 1);
   const goToPrevious = () => goTo(activeIndex - 1);
+
+  const scrollToSection = (id: string) => {
+    const target = document.getElementById(id);
+
+    if (!target) {
+      return;
+    }
+
+    target.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  // Las secciones se resuelven en cliente (scroll + filtros); las redes y los
+  // enlaces externos siguen su href seguro y se abren en otra pestaña.
+  const handleBannerCtaClick = (
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    resolved: ResolvedBannerAction,
+  ) => {
+    if (resolved.kind === "catalog") {
+      event.preventDefault();
+      resetCatalogFilters();
+      scrollToSection("catalogo");
+    } else if (resolved.kind === "catalog-filtered") {
+      event.preventDefault();
+      applyCatalogPreset(resolved.categoryId, resolved.subcategory);
+      scrollToSection("catalogo");
+    } else if (resolved.kind === "footer") {
+      event.preventDefault();
+      scrollToSection("footer");
+    }
+  };
 
   const handleFocus = (event: ReactFocusEvent<HTMLElement>) => {
     const target = event.target;
@@ -209,12 +248,12 @@ export function HeroCarousel() {
             }
 
             const { banner } = slide;
-            const ctaHref = banner.link.trim();
-            const showCta =
-              Boolean(banner.buttonText.trim()) &&
-              ctaHref.length > 0 &&
-              isSafeHref(ctaHref);
-            const ctaIsExternal = isExternalHref(ctaHref);
+            const resolvedAction = resolveBannerAction(banner, settings);
+            const ctaHref = getBannerActionHref(resolvedAction);
+            const showCta = Boolean(banner.buttonText.trim());
+            const ctaOpensNewTab =
+              resolvedAction.kind === "external" ||
+              resolvedAction.kind === "social";
             const hasCaption = Boolean(banner.title.trim()) || showCta;
 
             return (
@@ -252,8 +291,11 @@ export function HeroCarousel() {
                       {showCta ? (
                         <a
                           href={ctaHref}
-                          target={ctaIsExternal ? "_blank" : undefined}
-                          rel={ctaIsExternal ? "noreferrer noopener" : undefined}
+                          target={ctaOpensNewTab ? "_blank" : undefined}
+                          rel={ctaOpensNewTab ? "noopener noreferrer" : undefined}
+                          onClick={(event) =>
+                            handleBannerCtaClick(event, resolvedAction)
+                          }
                           className={cn(heroStyles.cta, heroStyles.captionCta)}
                         >
                           {banner.buttonText}

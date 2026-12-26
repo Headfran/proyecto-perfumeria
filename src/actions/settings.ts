@@ -25,6 +25,7 @@ interface SettingsRow {
   whatsapp_number: string;
   instagram_url: string;
   tiktok_url: string;
+  facebook_url: string;
 }
 
 function mapSettingsRow(row: SettingsRow): StoreSettings {
@@ -34,6 +35,7 @@ function mapSettingsRow(row: SettingsRow): StoreSettings {
     whatsappNumber: row.whatsapp_number,
     instagramUrl: row.instagram_url,
     tiktokUrl: row.tiktok_url,
+    facebookUrl: row.facebook_url,
   };
 }
 
@@ -88,12 +90,24 @@ function normalizeSettingsInput(input: StoreSettings): StoreSettings {
     );
   }
 
+  const rawFacebook =
+    typeof input.facebookUrl === "string" ? input.facebookUrl.trim() : "";
+  const facebookUrl = normalizeExternalUrl(rawFacebook);
+
+  if (rawFacebook && !facebookUrl) {
+    throw new ActionError(
+      "Ingresa una URL válida que empiece por http:// o https://.",
+      "facebookUrl",
+    );
+  }
+
   return {
     currency: input.currency,
     exchangeRate,
     whatsappNumber,
     instagramUrl,
     tiktokUrl,
+    facebookUrl,
   };
 }
 
@@ -120,22 +134,24 @@ export async function saveSettingsAction(
       const result = await client.query<SettingsRow>(
         `INSERT INTO store_settings
            (id, currency, exchange_rate, whatsapp_number, instagram_url,
-            tiktok_url)
-         VALUES (1, $1, $2, $3, $4, $5)
+            tiktok_url, facebook_url)
+         VALUES (1, $1, $2, $3, $4, $5, $6)
          ON CONFLICT (id) DO UPDATE
            SET currency = EXCLUDED.currency,
                exchange_rate = EXCLUDED.exchange_rate,
                whatsapp_number = EXCLUDED.whatsapp_number,
                instagram_url = EXCLUDED.instagram_url,
-               tiktok_url = EXCLUDED.tiktok_url
+               tiktok_url = EXCLUDED.tiktok_url,
+               facebook_url = EXCLUDED.facebook_url
          RETURNING currency, exchange_rate::float8 AS exchange_rate,
-                   whatsapp_number, instagram_url, tiktok_url`,
+                   whatsapp_number, instagram_url, tiktok_url, facebook_url`,
         [
           settings.currency,
           settings.exchangeRate,
           settings.whatsappNumber,
           settings.instagramUrl,
           settings.tiktokUrl,
+          settings.facebookUrl,
         ],
       );
 

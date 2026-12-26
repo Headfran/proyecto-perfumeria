@@ -49,7 +49,7 @@ export function SiteFooter() {
   ].filter((social): social is NonNullable<typeof social> => social !== null);
 
   return (
-    <footer className={footerStyles.footer}>
+    <footer id="footer" className={footerStyles.footer}>
       <div aria-hidden="true" className={footerStyles.ambient} />
 
       <div className={footerStyles.inner}>

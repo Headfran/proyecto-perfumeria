@@ -22,14 +22,15 @@ BEGIN;
 -- ----------------------------------------------------------------------------
 -- Configuración base (fila única id = 1)
 -- ----------------------------------------------------------------------------
-INSERT INTO store_settings (id, currency, exchange_rate, whatsapp_number, instagram_url, tiktok_url)
+INSERT INTO store_settings (id, currency, exchange_rate, whatsapp_number, instagram_url, tiktok_url, facebook_url)
 VALUES (
     1,
     'USD',
     36.50,
     '584121234567',
     'https://www.instagram.com/aurum.parfums/',
-    'https://www.tiktok.com/@aurum.parfums'
+    'https://www.tiktok.com/@aurum.parfums',
+    'https://www.facebook.com/aurum.parfums'
 )
 ON CONFLICT (id) DO NOTHING;
 
@@ -155,11 +156,11 @@ ON CONFLICT DO NOTHING;
 -- ----------------------------------------------------------------------------
 -- Banners del carrusel (orden 10, 20, 30 para dejar huecos al reordenar)
 -- ----------------------------------------------------------------------------
-INSERT INTO banners (id, title, subtitle, button_text, link, sort_order, is_active, image_url)
+INSERT INTO banners (id, title, subtitle, button_text, link, cta_action_type, cta_action_meta, sort_order, is_active, image_url)
 VALUES
-    ('b0000000-0000-4000-8000-000000000001', 'El arte de lo esencial', 'Fragancias de autor para una estela que se recuerda mucho después de partir.', 'Descubrir la colección', '#catalogo', 10, TRUE, '/images/banners/banner-gold.jpg'),
-    ('b0000000-0000-4000-8000-000000000002', 'Iconos atemporales', 'Los grandes clásicos de la alta perfumería, seleccionados para ti.', 'Ver la selección', '#catalogo', 20, TRUE, '/images/banners/banner-icons.jpg'),
-    ('b0000000-0000-4000-8000-000000000003', 'El ritual del oud', 'Orientales profundos, especias nobles y una estela que permanece.', 'Explorar la colección', '#catalogo', 30, TRUE, '/images/banners/banner-oud.jpg')
+    ('b0000000-0000-4000-8000-000000000001', 'El arte de lo esencial', 'Fragancias de autor para una estela que se recuerda mucho después de partir.', 'Descubrir la colección', '#catalogo', 'section', '{"section":"catalog"}'::jsonb, 10, TRUE, '/images/banners/banner-gold.jpg'),
+    ('b0000000-0000-4000-8000-000000000002', 'Iconos atemporales', 'Los grandes clásicos de la alta perfumería, seleccionados para ti.', 'Ver la selección', '#catalogo', 'section', '{"section":"catalog"}'::jsonb, 20, TRUE, '/images/banners/banner-icons.jpg'),
+    ('b0000000-0000-4000-8000-000000000003', 'El ritual del oud', 'Orientales profundos, especias nobles y una estela que permanece.', 'Explorar la colección', '#catalogo', 'section', '{"section":"catalog"}'::jsonb, 30, TRUE, '/images/banners/banner-oud.jpg')
 ON CONFLICT (id) DO NOTHING;
 
 -- ----------------------------------------------------------------------------

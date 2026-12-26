@@ -223,6 +223,10 @@ CREATE TABLE banners (
     subtitle     TEXT NOT NULL DEFAULT '',
     button_text  TEXT NOT NULL DEFAULT '',
     link         TEXT NOT NULL DEFAULT '',
+    -- Acción estructurada del botón: section | social | external.
+    -- cta_action_meta guarda el destino según la familia (ver comentarios abajo).
+    cta_action_type TEXT NOT NULL DEFAULT 'section',
+    cta_action_meta JSONB NOT NULL DEFAULT '{"section":"catalog"}'::jsonb,
     -- Menor valor = aparece primero en el carrusel. El panel reordena esta columna.
     sort_order   INTEGER NOT NULL DEFAULT 0,
     is_active    BOOLEAN NOT NULL DEFAULT TRUE,
@@ -242,12 +246,57 @@ CREATE TABLE banners (
     -- Enlaces permitidos: ancla (#...), ruta interna (/...) o URL http(s).
     -- Se rechazan esquemas peligrosos como javascript: o data:.
     CONSTRAINT banners_link_safe
-        CHECK (link = '' OR link ~* '^(#|/|https?://)')
+        CHECK (link = '' OR link ~* '^(#|/|https?://)'),
+    CONSTRAINT banners_cta_action_type_valid
+        CHECK (cta_action_type IN ('section', 'social', 'external')),
+    CONSTRAINT banners_cta_action_meta_object
+        CHECK (jsonb_typeof(cta_action_meta) = 'object'),
+    -- Cada familia exige la forma mínima de su destino. La aplicación valida
+    -- además que la categoría/subcategoría exista y que la URL sea segura.
+    CONSTRAINT banners_cta_action_shape
+        CHECK (
+            (
+                cta_action_type = 'section'
+                AND (
+                    cta_action_meta->>'section' IN ('catalog', 'footer')
+                    OR (
+                        cta_action_meta->>'section' = 'catalog_filtered'
+                        AND cta_action_meta->>'categoryId'
+                            ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                        AND (
+                            NOT (cta_action_meta ? 'subcategory')
+                            OR cta_action_meta->'subcategory' = 'null'::jsonb
+                            OR (
+                                jsonb_typeof(cta_action_meta->'subcategory') = 'string'
+                                AND btrim(cta_action_meta->>'subcategory') <> ''
+                            )
+                        )
+                    )
+                )
+            )
+            OR (
+                cta_action_type = 'social'
+                AND cta_action_meta->>'network'
+                    IN ('whatsapp', 'instagram', 'facebook')
+                AND (
+                    NOT (cta_action_meta ? 'message')
+                    OR jsonb_typeof(cta_action_meta->'message') = 'string'
+                )
+            )
+            OR (
+                cta_action_type = 'external'
+                AND jsonb_typeof(cta_action_meta->'url') = 'string'
+                AND cta_action_meta->>'url' ~* '^https?://'
+            )
+        )
 );
 
 COMMENT ON TABLE banners IS 'Banners del carrusel principal de la tienda.';
 COMMENT ON COLUMN banners.sort_order IS 'Orden ascendente dentro del carrusel.';
 COMMENT ON COLUMN banners.image_key IS 'Clave del objeto en Cloudflare R2 para borrarlo o reemplazarlo; NULL si no está en R2.';
+COMMENT ON COLUMN banners.cta_action_type IS 'Familia de la acción del botón: section (sección de la página), social (red social/WhatsApp) o external (URL externa).';
+COMMENT ON COLUMN banners.cta_action_meta IS 'Destino estructurado según cta_action_type. section: {"section":"catalog"|"catalog_filtered"|"footer",...}; social: {"network":"whatsapp"|"instagram"|"facebook","message"?}; external: {"url":"https://..."}.';
+COMMENT ON COLUMN banners.link IS 'Enlace heredado sincronizado con la acción (#catalogo, #footer o URL http(s)); se conserva por compatibilidad.';
 
 -- ----------------------------------------------------------------------------
 -- store_settings · configuración de la tienda (fila única, id = 1)
@@ -260,6 +309,7 @@ CREATE TABLE store_settings (
     whatsapp_number  TEXT NOT NULL,
     instagram_url    TEXT NOT NULL DEFAULT '',
     tiktok_url       TEXT NOT NULL DEFAULT '',
+    facebook_url     TEXT NOT NULL DEFAULT '',
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -273,11 +323,14 @@ CREATE TABLE store_settings (
     CONSTRAINT store_settings_instagram_url_format
         CHECK (instagram_url = '' OR instagram_url ~* '^https?://'),
     CONSTRAINT store_settings_tiktok_url_format
-        CHECK (tiktok_url = '' OR tiktok_url ~* '^https?://')
+        CHECK (tiktok_url = '' OR tiktok_url ~* '^https?://'),
+    CONSTRAINT store_settings_facebook_url_format
+        CHECK (facebook_url = '' OR facebook_url ~* '^https?://')
 );
 
 COMMENT ON TABLE store_settings IS 'Configuración de la tienda. Una única fila (id = 1).';
 COMMENT ON COLUMN store_settings.exchange_rate IS 'Bolívares por cada unidad de currency (USD o EUR).';
+COMMENT ON COLUMN store_settings.facebook_url IS 'URL pública de Facebook usada en los botones de banners que abren Facebook.';
 
 -- ----------------------------------------------------------------------------
 -- admin_users · acceso al panel (dueño / administradores)

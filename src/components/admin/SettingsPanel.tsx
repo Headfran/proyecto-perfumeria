@@ -42,13 +42,15 @@ interface SettingsFormState {
   whatsappNumber: string;
   instagramUrl: string;
   tiktokUrl: string;
+  facebookUrl: string;
 }
 
 type SettingsField =
   | "exchangeRate"
   | "whatsappNumber"
   | "instagramUrl"
-  | "tiktokUrl";
+  | "tiktokUrl"
+  | "facebookUrl";
 
 type SettingsErrors = Partial<Record<SettingsField, string>>;
 
@@ -57,6 +59,7 @@ const FIELD_ORDER: SettingsField[] = [
   "whatsappNumber",
   "instagramUrl",
   "tiktokUrl",
+  "facebookUrl",
 ];
 
 const FIELD_IDS: Record<SettingsField, string> = {
@@ -64,6 +67,7 @@ const FIELD_IDS: Record<SettingsField, string> = {
   whatsappNumber: "settings-whatsapp",
   instagramUrl: "settings-instagram",
   tiktokUrl: "settings-tiktok",
+  facebookUrl: "settings-facebook",
 };
 
 interface SettingsPanelProps {
@@ -83,6 +87,7 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
     whatsappNumber: settings.whatsappNumber,
     instagramUrl: settings.instagramUrl,
     tiktokUrl: settings.tiktokUrl,
+    facebookUrl: settings.facebookUrl,
   });
 
   const updateField = <Key extends keyof SettingsFormState>(
@@ -144,6 +149,13 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
         "Ingresa una URL válida que empiece por http:// o https://.";
     }
 
+    const facebookUrl = normalizeExternalUrl(form.facebookUrl);
+
+    if (form.facebookUrl.trim() && !facebookUrl) {
+      nextErrors.facebookUrl =
+        "Ingresa una URL válida que empiece por http:// o https://.";
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       const firstInvalid = FIELD_ORDER.find((field) => nextErrors[field]);
@@ -165,6 +177,7 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
       whatsappNumber,
       instagramUrl,
       tiktokUrl,
+      facebookUrl,
     };
 
     setIsSubmitting(true);
@@ -190,6 +203,7 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
         whatsappNumber: result.data.whatsappNumber,
         instagramUrl: result.data.instagramUrl,
         tiktokUrl: result.data.tiktokUrl,
+        facebookUrl: result.data.facebookUrl,
       });
       setErrors({});
       notify(result.message, {
@@ -227,6 +241,11 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
     "settings-tiktok",
     errors.tiktokUrl,
     "Opcional. Ej. https://tiktok.com/@tu-tienda",
+  );
+  const facebookErrorId = getFieldDescriptionId(
+    "settings-facebook",
+    errors.facebookUrl,
+    "Opcional. Ej. https://facebook.com/tu-tienda",
   );
 
   return (
@@ -459,6 +478,28 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
                 aria-invalid={Boolean(errors.tiktokUrl)}
                 aria-describedby={tiktokErrorId}
                 className={formInputClasses(Boolean(errors.tiktokUrl))}
+              />
+            </FormField>
+
+            <FormField
+              id="settings-facebook"
+              label="Facebook"
+              error={errors.facebookUrl}
+              hint="Opcional. Se usa en los botones de banners que abren Facebook."
+            >
+              <input
+                id="settings-facebook"
+                type="url"
+                inputMode="url"
+                value={form.facebookUrl}
+                onChange={(event) =>
+                  updateField("facebookUrl", event.target.value)
+                }
+                placeholder="https://facebook.com/aurum.parfums"
+                autoComplete="off"
+                aria-invalid={Boolean(errors.facebookUrl)}
+                aria-describedby={facebookErrorId}
+                className={formInputClasses(Boolean(errors.facebookUrl))}
               />
             </FormField>
           </div>

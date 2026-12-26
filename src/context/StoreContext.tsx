@@ -13,16 +13,19 @@ import {
 } from "react";
 import { getCartLines, normalizeCart } from "@/lib/cart";
 import { loadCart, saveCart } from "@/lib/storage";
-import type {
-  AddToCartResult,
-  Banner,
-  CartItem,
-  CartLine,
-  Category,
-  Product,
-  StoreSettings,
-  StorefrontData,
-  Subcategory,
+import {
+  CATALOG_ALL_FILTER,
+  CATALOG_ALL_SUBCATEGORY,
+  type AddToCartResult,
+  type Banner,
+  type CartItem,
+  type CartLine,
+  type CatalogSort,
+  type Category,
+  type Product,
+  type StoreSettings,
+  type StorefrontData,
+  type Subcategory,
 } from "@/types";
 
 interface StoreContextValue {
@@ -49,6 +52,18 @@ interface StoreContextValue {
   /* Búsqueda compartida (header + catálogo) */
   searchQuery: string;
   setSearchQuery: Dispatch<SetStateAction<string>>;
+
+  /* Filtros del catálogo compartidos: los banners pueden preconfigurarlos */
+  catalogCategoryState: string;
+  catalogSubcategoryState: string;
+  catalogSort: CatalogSort;
+  setCatalogCategoryState: (categoryId: string) => void;
+  setCatalogSubcategoryState: (subcategorySlug: string) => void;
+  setCatalogSort: (sort: CatalogSort) => void;
+  /** Catálogo filtrado desde un banner: fija categoría/subcategoría y limpia búsqueda. */
+  applyCatalogPreset: (categoryId: string, subcategory: string | null) => void;
+  /** Catálogo general: limpia categoría, subcategoría, búsqueda y orden. */
+  resetCatalogFilters: () => void;
 
   /* Datos opcionales del pedido (se conservan durante la sesión) */
   orderName: string;
@@ -82,6 +97,12 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [catalogCategoryState, setCatalogCategoryState] = useState<string>(
+    CATALOG_ALL_FILTER,
+  );
+  const [catalogSubcategoryState, setCatalogSubcategoryState] =
+    useState<string>(CATALOG_ALL_SUBCATEGORY);
+  const [catalogSort, setCatalogSort] = useState<CatalogSort>("destacados");
   const [orderName, setOrderName] = useState("");
   const [orderNote, setOrderNote] = useState("");
 
@@ -122,6 +143,22 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
+
+  const applyCatalogPreset = useCallback(
+    (categoryId: string, subcategory: string | null) => {
+      setCatalogCategoryState(categoryId || CATALOG_ALL_FILTER);
+      setCatalogSubcategoryState(subcategory ?? CATALOG_ALL_SUBCATEGORY);
+      setSearchQuery("");
+    },
+    [],
+  );
+
+  const resetCatalogFilters = useCallback(() => {
+    setCatalogCategoryState(CATALOG_ALL_FILTER);
+    setCatalogSubcategoryState(CATALOG_ALL_SUBCATEGORY);
+    setCatalogSort("destacados");
+    setSearchQuery("");
+  }, []);
 
   const cartLines = useMemo(
     () => getCartLines(cart, products),
@@ -232,6 +269,14 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
     clearCart,
     searchQuery,
     setSearchQuery,
+    catalogCategoryState,
+    catalogSubcategoryState,
+    catalogSort,
+    setCatalogCategoryState,
+    setCatalogSubcategoryState,
+    setCatalogSort,
+    applyCatalogPreset,
+    resetCatalogFilters,
     orderName,
     orderNote,
     setOrderName,
