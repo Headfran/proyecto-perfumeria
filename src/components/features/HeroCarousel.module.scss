@@ -132,14 +132,20 @@
 }
 
 .captionText {
-  display: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   max-width: 28rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: rgba($foreground, 0.8);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: rgba($foreground, 0.85);
+  text-shadow: 0 1px 6px rgba($obsidian, 0.9);
 
   @include sm {
     display: block;
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
 }
 
@@ -175,6 +181,79 @@
   min-height: 2.5rem;
   padding-inline: 1.5rem;
   font-size: 0.6875rem;
+}
+
+// ---------- Flechas del carrusel ----------
+.arrowButton {
+  @include button-reset;
+  position: absolute;
+  top: 50%;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba($gold-light, 0.38);
+  background: radial-gradient(
+    circle at 30% 30%,
+    rgba($gold, 0.22),
+    rgba($obsidian, 0.78)
+  );
+  color: $gold-light;
+  transform: translateY(-50%);
+  backdrop-filter: blur(6px);
+  transition:
+    transform $transition-base,
+    border-color $transition-base,
+    background-color $transition-base,
+    color $transition-base,
+    box-shadow $transition-base;
+
+  @include sm {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  &:hover {
+    border-color: rgba($gold-light, 0.85);
+    color: #fff3c4;
+    box-shadow: 0 0 22px rgba($gold, 0.25);
+  }
+
+  &:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $gold-light;
+    outline-offset: 3px;
+  }
+}
+
+.arrowPrev {
+  left: 0.75rem;
+
+  @include sm {
+    left: 1.5rem;
+  }
+
+  &:hover {
+    transform: translateY(-50%) translateX(-2px);
+  }
+}
+
+.arrowNext {
+  right: 0.75rem;
+
+  @include sm {
+    right: 1.5rem;
+  }
+
+  &:hover {
+    transform: translateY(-50%) translateX(2px);
+  }
 }
 
 .dots {
@@ -286,5 +365,12 @@
 
   .slideActive .caption {
     animation: none;
+  }
+
+  .arrowButton,
+  .arrowPrev:hover,
+  .arrowNext:hover {
+    transition: none;
+    transform: translateY(-50%);
   }
 }

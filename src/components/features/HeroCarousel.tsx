@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import Image from "next/image";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { GoldWaves } from "@/components/features/GoldWaves";
 import heroStyles from "@/components/features/HeroCarousel.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
@@ -268,29 +268,49 @@ export function HeroCarousel() {
           })}
 
           {count > 1 ? (
-            <div
-              role="group"
-              aria-label="Seleccionar diapositiva"
-              className={heroStyles.dots}
-            >
-              {slides.map((slide, index) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => goTo(index)}
-                  aria-label={`Ver ${slideLabel(slide, index)}`}
-                  aria-current={index === activeIndex ? "true" : undefined}
-                  className={heroStyles.dotButton}
-                >
-                  <span
-                    className={cn(
-                      heroStyles.dotBar,
-                      index === activeIndex && heroStyles.dotBarActive,
-                    )}
-                  />
-                </button>
-              ))}
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={goToPrevious}
+                aria-label="Diapositiva anterior"
+                className={cn(heroStyles.arrowButton, heroStyles.arrowPrev)}
+              >
+                <ChevronLeft aria-hidden="true" size={20} strokeWidth={1.6} />
+              </button>
+
+              <button
+                type="button"
+                onClick={goToNext}
+                aria-label="Siguiente diapositiva"
+                className={cn(heroStyles.arrowButton, heroStyles.arrowNext)}
+              >
+                <ChevronRight aria-hidden="true" size={20} strokeWidth={1.6} />
+              </button>
+
+              <div
+                role="group"
+                aria-label="Seleccionar diapositiva"
+                className={heroStyles.dots}
+              >
+                {slides.map((slide, index) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => goTo(index)}
+                    aria-label={`Ver ${slideLabel(slide, index)}`}
+                    aria-current={index === activeIndex ? "true" : undefined}
+                    className={heroStyles.dotButton}
+                  >
+                    <span
+                      className={cn(
+                        heroStyles.dotBar,
+                        index === activeIndex && heroStyles.dotBarActive,
+                      )}
+                    />
+                  </button>
+                ))}
+              </div>
+            </>
           ) : null}
         </div>
       </div>
