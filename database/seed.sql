@@ -7,7 +7,7 @@
 -- Uso: psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql
 --
 -- Incluye la configuración base, las 4 categorías iniciales, las subcategorías
--- Dama y Caballero de cada una, los 8 productos mock con su subcategoría y
+-- Dama, Caballero y Unisex de cada una, los 8 productos mock con su subcategoría y
 -- pirámide olfativa, y los 3 banners. Los banners apuntan a las
 -- imágenes locales de /public y los
 -- productos a las URLs externas de Unsplash del modo demo. image_key queda NULL
@@ -45,7 +45,7 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- ----------------------------------------------------------------------------
--- Subcategorías por defecto: Dama y Caballero para todas las categorías
+-- Subcategorías por defecto: Dama, Caballero y Unisex para todas las categorías
 -- ----------------------------------------------------------------------------
 INSERT INTO subcategories (category_id, name, slug, sort_order)
 SELECT c.id, d.name, d.slug, d.sort_order
@@ -53,7 +53,8 @@ FROM categories c
 CROSS JOIN (
     VALUES
         ('Dama', 'dama', 10),
-        ('Caballero', 'caballero', 20)
+        ('Caballero', 'caballero', 20),
+        ('Unisex', 'unisex', 30)
 ) AS d (name, slug, sort_order)
 ON CONFLICT DO NOTHING;
 

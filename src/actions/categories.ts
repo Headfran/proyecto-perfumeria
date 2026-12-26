@@ -124,7 +124,8 @@ async function insertDefaultSubcategories(
     `INSERT INTO subcategories (category_id, name, slug, sort_order)
      VALUES
          ($1, 'Dama', 'dama', 10),
-         ($1, 'Caballero', 'caballero', 20)
+         ($1, 'Caballero', 'caballero', 20),
+         ($1, 'Unisex', 'unisex', 30)
      ON CONFLICT DO NOTHING`,
     [categoryId],
   );
