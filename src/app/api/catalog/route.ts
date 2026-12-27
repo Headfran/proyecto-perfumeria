@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
 import { withDb } from "@/lib/db";
+import { logServerError } from "@/lib/server-log";
 import {
   PUBLIC_CATALOG_PAGE_SIZE,
   loadCatalogPage,
@@ -230,11 +231,16 @@ export async function GET(request: Request) {
           });
         }
       } catch (error) {
-        console.error("No se pudo consultar la caché del catálogo:", error);
+        logServerError("catalog_cache_read_failed", error, {
+          route: "GET /api/catalog",
+        });
       }
     }
 
-    const page = await withDb((client) => loadCatalogPage(client, query));
+    const page = await withDb(
+      (client) => loadCatalogPage(client, query),
+      "GET /api/catalog",
+    );
     const body = JSON.stringify({
       items: stripImageKeys(page.products),
       total: page.total,
@@ -254,17 +260,15 @@ export async function GET(request: Request) {
           edgeEnvironment.cache
             .put(cacheKey, createCatalogCacheResponse(body))
             .catch((error) => {
-              console.error(
-                "No se pudo guardar la página del catálogo en caché:",
-                error,
-              );
+              logServerError("catalog_cache_write_failed", error, {
+                route: "GET /api/catalog",
+              });
             }),
         );
       } catch (error) {
-        console.error(
-          "No se pudo programar el guardado en caché del catálogo:",
-          error,
-        );
+        logServerError("catalog_cache_schedule_failed", error, {
+          route: "GET /api/catalog",
+        });
       }
 
       return response;
@@ -272,7 +276,10 @@ export async function GET(request: Request) {
 
     return createCatalogResponse(body, "BYPASS");
   } catch (error) {
-    console.error("No se pudo cargar la página del catálogo:", error);
+    logServerError("catalog_api_failed", error, {
+      route: "GET /api/catalog",
+      method: request.method,
+    });
 
     return NextResponse.json(
       { error: "No se pudo cargar el catálogo." },

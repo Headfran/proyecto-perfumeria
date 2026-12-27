@@ -312,6 +312,12 @@ CREATE TABLE store_settings (
     -- Bolívares por cada unidad de la moneda base.
     exchange_rate    NUMERIC(14, 4) NOT NULL,
     whatsapp_number  TEXT NOT NULL,
+    whatsapp_message TEXT NOT NULL
+        DEFAULT 'Hola PARFUMS, quisiera asesoría para elegir una fragancia.',
+    whatsapp_product_message TEXT NOT NULL
+        DEFAULT 'Hola PARFUMS, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.',
+    whatsapp_order_message TEXT NOT NULL
+        DEFAULT 'Hola, quiero finalizar esta compra:',
     instagram_url    TEXT NOT NULL DEFAULT '',
     tiktok_url       TEXT NOT NULL DEFAULT '',
     facebook_url     TEXT NOT NULL DEFAULT '',
@@ -335,6 +341,9 @@ CREATE TABLE store_settings (
 
 COMMENT ON TABLE store_settings IS 'Configuración de la tienda. Una única fila (id = 1).';
 COMMENT ON COLUMN store_settings.exchange_rate IS 'Bolívares por cada unidad de currency (USD o EUR).';
+COMMENT ON COLUMN store_settings.whatsapp_message IS 'Mensaje inicial del botón flotante y de los enlaces generales de WhatsApp.';
+COMMENT ON COLUMN store_settings.whatsapp_product_message IS 'Plantilla de consulta de producto. Admite {marca}, {producto}, {ml} y {cantidad}.';
+COMMENT ON COLUMN store_settings.whatsapp_order_message IS 'Texto inicial del resumen de pedido que se envía desde la bolsa.';
 COMMENT ON COLUMN store_settings.facebook_url IS 'URL pública de Facebook usada en los botones de banners que abren Facebook.';
 
 -- ----------------------------------------------------------------------------

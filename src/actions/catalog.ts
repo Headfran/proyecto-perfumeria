@@ -1,8 +1,14 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { parseStoredBannerAction } from "@/lib/banner-actions";
 import { withDb } from "@/lib/db";
+import {
+  DEFAULT_WHATSAPP_MESSAGE,
+  DEFAULT_WHATSAPP_ORDER_MESSAGE,
+  DEFAULT_WHATSAPP_PRODUCT_MESSAGE,
+} from "@/lib/whatsapp";
 import {
   ADMIN_PRODUCTS_PAGE_SIZE,
   PUBLIC_CATALOG_PAGE_SIZE,
@@ -63,6 +69,9 @@ interface SettingsRow {
   currency: string;
   exchange_rate: number;
   whatsapp_number: string;
+  whatsapp_message: string;
+  whatsapp_product_message: string;
+  whatsapp_order_message: string;
   instagram_url: string;
   tiktok_url: string;
   facebook_url: string;
@@ -72,6 +81,9 @@ const DEFAULT_SETTINGS: StoreSettings = {
   currency: "USD",
   exchangeRate: 1,
   whatsappNumber: "",
+  whatsappMessage: DEFAULT_WHATSAPP_MESSAGE,
+  whatsappProductMessage: DEFAULT_WHATSAPP_PRODUCT_MESSAGE,
+  whatsappOrderMessage: DEFAULT_WHATSAPP_ORDER_MESSAGE,
   instagramUrl: "",
   tiktokUrl: "",
   facebookUrl: "",
@@ -149,7 +161,8 @@ async function loadBanners(
 async function loadSettings(client: Client): Promise<StoreSettings> {
   const result = await client.query<SettingsRow>(
     `SELECT currency, exchange_rate::float8 AS exchange_rate,
-            whatsapp_number, instagram_url, tiktok_url, facebook_url
+            whatsapp_number, whatsapp_message, whatsapp_product_message,
+            whatsapp_order_message, instagram_url, tiktok_url, facebook_url
      FROM store_settings
      WHERE id = 1`,
   );
@@ -163,6 +176,9 @@ async function loadSettings(client: Client): Promise<StoreSettings> {
     currency: row.currency === "EUR" ? "EUR" : "USD",
     exchangeRate: Number(row.exchange_rate),
     whatsappNumber: row.whatsapp_number,
+    whatsappMessage: row.whatsapp_message,
+    whatsappProductMessage: row.whatsapp_product_message,
+    whatsappOrderMessage: row.whatsapp_order_message,
     instagramUrl: row.instagram_url,
     tiktokUrl: row.tiktok_url,
     facebookUrl: row.facebook_url,
@@ -201,7 +217,7 @@ export async function getStorefrontData(): Promise<StorefrontData> {
       banners: banners.map((banner) => ({ ...banner, imageKey: null })),
       settings,
     };
-  });
+  }, "getStorefrontData");
 }
 
 /**
@@ -222,7 +238,7 @@ export async function getProductPageData(
       ...result,
       settings: await loadSettings(client),
     };
-  });
+  }, "getProductPageData");
 }
 
 /**
@@ -233,7 +249,7 @@ export async function getCatalogPage(query: CatalogQuery): Promise<CatalogPage> 
   return withDb(async (client) => {
     const page = await loadCatalogPage(client, query ?? {});
     return stripCatalogImageKeys(page);
-  });
+  }, "getCatalogPage");
 }
 
 /** Productos puntuales de la bolsa (solo los ids presentes en el navegador). */
@@ -247,7 +263,7 @@ export async function getProductsByIds(
   return withDb(async (client) => {
     const products = await loadProductsByIds(client, productIds);
     return stripImageKeys(products);
-  });
+  }, "getProductsByIds");
 }
 
 /** Fragancias similares a una ficha, calculadas en base de datos. */
@@ -259,7 +275,7 @@ export async function getSimilarProducts(productId: string): Promise<Product[]> 
   return withDb(async (client) => {
     const products = await loadSimilarProducts(client, productId);
     return stripImageKeys(products);
-  });
+  }, "getSimilarProducts");
 }
 
 /**
@@ -271,7 +287,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const session = await getSession();
 
   if (!session) {
-    throw new Error("No autorizado.");
+    redirect("/admin/login");
   }
 
   return withDb(async (client) => {
@@ -294,5 +310,5 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       productsPage,
       productOptions,
     };
-  });
+  }, "getAdminDashboardData");
 }

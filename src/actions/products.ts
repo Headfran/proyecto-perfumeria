@@ -1,11 +1,16 @@
 "use server";
 
 import type { Client } from "pg";
-import { ActionError, actionFailure } from "@/lib/action-result";
+import {
+  ActionError,
+  actionFailure,
+  sessionExpiredFailure,
+} from "@/lib/action-result";
 import { getSession } from "@/lib/auth";
 import { withDb, withTransaction } from "@/lib/db";
 import { loadAdminProductsPage } from "@/lib/product-queries";
 import { revalidateStorefrontAndAdmin } from "@/lib/revalidate";
+import { logServerError } from "@/lib/server-log";
 import { slugify } from "@/lib/slug";
 import {
   deleteImage,
@@ -22,8 +27,6 @@ import type {
   ProductNotes,
 } from "@/types";
 
-const UNAUTHORIZED_MESSAGE =
-  "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
 
 interface NormalizedProductInput {
   id?: string;
@@ -245,10 +248,9 @@ async function cleanupUploadedImage(
   try {
     await deleteImage(uploadedImage.imageKey);
   } catch (error) {
-    console.error(
-      "No se pudo limpiar la imagen subida tras fallar el guardado:",
-      error,
-    );
+    logServerError("product_image_cleanup_failed", error, {
+      action: "saveProductAction",
+    });
   }
 }
 
@@ -263,7 +265,7 @@ export async function saveProductAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   let data: NormalizedProductInput;
@@ -271,7 +273,11 @@ export async function saveProductAction(
   try {
     data = normalizeProductInput(input);
   } catch (error) {
-    return actionFailure(error, "No se pudo guardar el producto.");
+    return actionFailure(
+      error,
+      "No se pudo guardar el producto.",
+      "saveProductAction.validate",
+    );
   }
 
   let uploadedImage: UploadImageResult | null = null;
@@ -286,7 +292,9 @@ export async function saveProductAction(
         error instanceof Error
           ? error.message
           : "No se pudo subir la imagen del producto.";
-      console.error("No se pudo subir la imagen del producto:", error);
+      logServerError("product_image_upload_failed", error, {
+        action: "saveProductAction",
+      });
       return { ok: false, message, fieldErrors: { image: message } };
     }
   }
@@ -450,7 +458,11 @@ export async function saveProductAction(
       };
     }
 
-    return actionFailure(error, "No se pudo guardar el producto.");
+    return actionFailure(
+      error,
+      "No se pudo guardar el producto.",
+      "saveProductAction",
+    );
   }
 
   revalidateStorefrontAndAdmin();
@@ -465,7 +477,9 @@ export async function saveProductAction(
     try {
       await deleteImage(oldImageKey);
     } catch (error) {
-      console.error("No se pudo eliminar la imagen anterior de R2:", error);
+      logServerError("product_previous_image_delete_failed", error, {
+        action: "saveProductAction",
+      });
     }
   }
 
@@ -485,7 +499,7 @@ export async function deleteProductAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(productId)) {
@@ -508,7 +522,11 @@ export async function deleteProductAction(
       return result.rows[0].image_key;
     });
   } catch (error) {
-    return actionFailure(error, "No se pudo eliminar el producto.");
+    return actionFailure(
+      error,
+      "No se pudo eliminar el producto.",
+      "deleteProductAction",
+    );
   }
 
   revalidateStorefrontAndAdmin();
@@ -517,7 +535,9 @@ export async function deleteProductAction(
     try {
       await deleteImage(imageKey);
     } catch (error) {
-      console.error("No se pudo eliminar la imagen del producto en R2:", error);
+      logServerError("product_image_delete_failed", error, {
+        action: "deleteProductAction",
+      });
     }
   }
 
@@ -534,7 +554,7 @@ export async function getAdminProductsPage(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   try {
@@ -544,6 +564,10 @@ export async function getAdminProductsPage(
 
     return { ok: true, data, message: "Productos cargados." };
   } catch (error) {
-    return actionFailure(error, "No se pudieron cargar los productos.");
+    return actionFailure(
+      error,
+      "No se pudieron cargar los productos.",
+      "getAdminProductsPage",
+    );
   }
 }

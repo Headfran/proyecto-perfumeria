@@ -22,6 +22,11 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
+import {
+  describeActionResultFailure,
+  describeClientError,
+  type ClientErrorAction,
+} from "@/lib/client-errors";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import type {
@@ -87,6 +92,10 @@ export function ProductsPanel({
   const [isLoading, startLoadingTransition] = useTransition();
   const [editor, setEditor] = useState<ProductEditor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
+  const [deleteError, setDeleteError] = useState<{
+    message: string;
+    action?: ClientErrorAction;
+  } | null>(null);
   const loadedKeyRef = useRef(
     adminRequestKey(initialPage.page, ""),
   );
@@ -112,6 +121,7 @@ export function ProductsPanel({
     }
 
     let cancelled = false;
+    const retryLoad = () => setReloadTick((tick) => tick + 1);
 
     startLoadingTransition(async () => {
       try {
@@ -125,9 +135,16 @@ export function ProductsPanel({
         }
 
         if (!result.ok) {
-          notify(result.message, {
+          const notice = describeActionResultFailure(
+            result,
+            "No se pudieron cargar los productos",
+            retryLoad,
+          );
+
+          notify(notice.message, {
             tone: "error",
-            title: "No se pudieron cargar los productos",
+            title: notice.title,
+            action: notice.action,
           });
           return;
         }
@@ -149,9 +166,11 @@ export function ProductsPanel({
         }
 
         console.error("Error al cargar los productos:", error);
-        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        const feedback = describeClientError(error, retryLoad);
+        notify(feedback.message, {
           tone: "error",
-          title: "No se pudieron cargar los productos",
+          title: feedback.title,
+          action: feedback.action,
         });
       }
     });
@@ -183,34 +202,57 @@ export function ProductsPanel({
     setReloadTick((tick) => tick + 1);
   };
 
+  const requestDelete = (product: Product) => {
+    setDeleteError(null);
+    setPendingDelete(product);
+  };
+
   const handleDelete = () => {
     if (!pendingDelete || isPending) {
       return;
     }
 
     const target = pendingDelete;
+    const retry = () => handleDelete();
+
+    setDeleteError(null);
 
     startTransition(async () => {
       try {
         const result = await deleteProductAction(target.id);
 
         if (!result.ok) {
-          notify(result.message, {
+          const notice = describeActionResultFailure(
+            result,
+            "No se pudo eliminar el producto",
+            retry,
+          );
+
+          setDeleteError({ message: notice.message, action: notice.action });
+          notify(notice.message, {
             tone: "error",
-            title: "No se pudo eliminar el producto",
+            title: notice.title,
+            action: notice.action,
           });
           return;
         }
 
         notify(result.message, { tone: "success", title: "Producto eliminado" });
+        setDeleteError(null);
         setPendingDelete(null);
         setReloadTick((tick) => tick + 1);
         router.refresh();
       } catch (error) {
         console.error("Error al eliminar el producto:", error);
-        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        const feedback = describeClientError(error, retry);
+        setDeleteError({
+          message: feedback.message,
+          action: feedback.action,
+        });
+        notify(feedback.message, {
           tone: "error",
-          title: "No se pudo eliminar el producto",
+          title: feedback.title,
+          action: feedback.action,
         });
       }
     });
@@ -431,7 +473,7 @@ export function ProductsPanel({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setPendingDelete(product)}
+                                onClick={() => requestDelete(product)}
                                 aria-label={`Eliminar ${product.brand} ${product.name}`}
                                 title="Eliminar"
                                 className={buttonClasses(
@@ -530,7 +572,7 @@ export function ProductsPanel({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setPendingDelete(product)}
+                          onClick={() => requestDelete(product)}
                           className={buttonClasses("ghostDanger", "sm")}
                         >
                           <Trash2
@@ -612,7 +654,14 @@ export function ProductsPanel({
           title="Eliminar producto"
           description={`“${pendingDelete.brand}, ${pendingDelete.name}” se eliminará del catálogo y de cualquier bolsa activa. Esta acción no se puede deshacer.`}
           confirmLabel="Eliminar producto"
-          onCancel={() => setPendingDelete(null)}
+          confirmingLabel="Eliminando..."
+          isConfirming={isPending}
+          errorMessage={deleteError?.message}
+          errorAction={deleteError?.action}
+          onCancel={() => {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }}
           onConfirm={handleDelete}
         />
       ) : null}

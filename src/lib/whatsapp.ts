@@ -1,4 +1,4 @@
-import type { CartLine, Currency } from "@/types";
+import type { CartLine, Currency, Product } from "@/types";
 import { BRAND } from "@/lib/brand";
 import {
   CURRENCY_SYMBOLS,
@@ -8,6 +8,15 @@ import {
   toBs,
 } from "@/lib/currency";
 
+/** Límite de caracteres de los mensajes editables desde el panel. */
+export const WHATSAPP_MESSAGE_MAX_LENGTH = 500;
+
+/** Valores por defecto que se usaban fijos antes de ser configurables. */
+export const DEFAULT_WHATSAPP_MESSAGE = `Hola ${BRAND.name}, quisiera asesoría para elegir una fragancia.`;
+export const DEFAULT_WHATSAPP_PRODUCT_MESSAGE = `Hola ${BRAND.name}, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.`;
+export const DEFAULT_WHATSAPP_ORDER_MESSAGE =
+  "Hola, quiero finalizar esta compra:";
+
 export interface WhatsAppOrderData {
   phone: string;
   lines: CartLine[];
@@ -15,6 +24,8 @@ export interface WhatsAppOrderData {
   exchangeRate: number;
   customerName?: string;
   note?: string;
+  /** Texto inicial configurable del pedido. Vacío = usar el mensaje por defecto. */
+  orderMessage?: string;
 }
 
 export function getWhatsAppSubtotal(lines: CartLine[]): number {
@@ -30,12 +41,36 @@ export function isValidWhatsAppNumber(value: string): boolean {
   return digits.length >= 10 && digits.length <= 15;
 }
 
-export function buildWhatsAppContactUrl(phone: string): string | null {
+export function buildWhatsAppContactUrl(
+  phone: string,
+  message?: string,
+): string | null {
   if (!isValidWhatsAppNumber(phone)) {
     return null;
   }
 
-  return `https://wa.me/${normalizeWhatsAppNumber(phone)}`;
+  const base = `https://wa.me/${normalizeWhatsAppNumber(phone)}`;
+  const text = message?.trim();
+
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+/** Sustituye las variables de la plantilla de consulta de producto. */
+export function buildProductInquiryMessage(
+  template: string,
+  product: Pick<Product, "brand" | "name" | "sizeMl">,
+  quantity: number,
+): string {
+  const source = template.trim() || DEFAULT_WHATSAPP_PRODUCT_MESSAGE;
+  const safeQuantity = Number.isFinite(quantity)
+    ? Math.max(1, Math.floor(quantity))
+    : 1;
+
+  return source
+    .replace(/\{marca\}/gi, () => product.brand)
+    .replace(/\{producto\}/gi, () => product.name)
+    .replace(/\{ml\}/gi, () => String(product.sizeMl))
+    .replace(/\{cantidad\}/gi, () => String(safeQuantity));
 }
 
 /**
@@ -48,6 +83,7 @@ export function buildOrderMessage({
   exchangeRate,
   customerName,
   note,
+  orderMessage,
 }: Omit<WhatsAppOrderData, "phone">): string {
   const subtotal = getWhatsAppSubtotal(lines);
   const totalBs = toBs(subtotal, exchangeRate);
@@ -67,9 +103,10 @@ export function buildOrderMessage({
     })
     .join("\n\n");
 
+  const opening = orderMessage?.trim() || DEFAULT_WHATSAPP_ORDER_MESSAGE;
   const orderLines = [
     `*NUEVO PEDIDO - ${BRAND.name}*`,
-    "Hola, quiero finalizar esta compra:",
+    opening,
     "",
     verticalBar,
     productBlocks,

@@ -14,6 +14,11 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 import { LuxeDialog } from "@/components/ui/LuxeDialog";
 import { useToast } from "@/components/ui/Toast";
 import {
+  describeActionResultFailure,
+  describeClientError,
+  type ClientErrorAction,
+} from "@/lib/client-errors";
+import {
   formInputClasses,
   formSelectClasses,
   formTextareaClasses,
@@ -171,6 +176,10 @@ export function BannerFormDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<BannerErrors>({});
+  const [submitError, setSubmitError] = useState<{
+    message: string;
+    action?: ClientErrorAction;
+  } | null>(null);
   const [form, setForm] = useState<BannerFormState>(() =>
     getInitialForm(banner),
   );
@@ -322,6 +331,8 @@ export function BannerFormDrawer({
       return;
     }
 
+    setSubmitError(null);
+
     const nextErrors: BannerErrors = {};
     const title = form.title.trim();
     const subtitle = form.subtitle.trim();
@@ -438,6 +449,14 @@ export function BannerFormDrawer({
       imageFile,
     };
 
+    const retrySubmit = () => {
+      const formElement = document.getElementById("banner-form");
+
+      if (formElement instanceof HTMLFormElement) {
+        formElement.requestSubmit();
+      }
+    };
+
     setIsSubmitting(true);
 
     try {
@@ -448,9 +467,17 @@ export function BannerFormDrawer({
           setErrors(result.fieldErrors as BannerErrors);
         }
 
-        notify(result.message, {
+        const notice = describeActionResultFailure(
+          result,
+          "No se pudo guardar el banner",
+          retrySubmit,
+        );
+
+        setSubmitError({ message: notice.message, action: notice.action });
+        notify(notice.message, {
           tone: "error",
-          title: "No se pudo guardar el banner",
+          title: notice.title,
+          action: notice.action,
         });
         return;
       }
@@ -460,9 +487,15 @@ export function BannerFormDrawer({
       onClose();
     } catch (error) {
       console.error("Error al guardar el banner:", error);
-      notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+      const feedback = describeClientError(error, retrySubmit);
+      setSubmitError({
+        message: feedback.message,
+        action: feedback.action,
+      });
+      notify(feedback.message, {
         tone: "error",
-        title: "No se pudo guardar el banner",
+        title: feedback.title,
+        action: feedback.action,
       });
     } finally {
       setIsSubmitting(false);
@@ -477,6 +510,7 @@ export function BannerFormDrawer({
       onClose={onClose}
     >
       <form
+        id="banner-form"
         onSubmit={handleSubmit}
         noValidate
         className={bannerFormStyles.form}
@@ -887,6 +921,21 @@ export function BannerFormDrawer({
             />
           </div>
         </div>
+
+        {submitError ? (
+          <div role="alert" className={bannerFormStyles.submitError}>
+            <span>{submitError.message}</span>
+            {submitError.action ? (
+              <button
+                type="button"
+                onClick={submitError.action.onClick}
+                className={buttonClasses("outline", "sm")}
+              >
+                {submitError.action.label}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className={bannerFormStyles.footer}>
           <button

@@ -1,6 +1,10 @@
 "use server";
 
-import { ActionError, actionFailure } from "@/lib/action-result";
+import {
+  ActionError,
+  actionFailure,
+  sessionExpiredFailure,
+} from "@/lib/action-result";
 import { getSession } from "@/lib/auth";
 import { withDb } from "@/lib/db";
 import { normalizeExternalUrl } from "@/lib/link";
@@ -8,6 +12,7 @@ import { revalidateStorefrontAndAdmin } from "@/lib/revalidate";
 import {
   isValidWhatsAppNumber,
   normalizeWhatsAppNumber,
+  WHATSAPP_MESSAGE_MAX_LENGTH,
 } from "@/lib/whatsapp";
 import {
   CURRENCIES,
@@ -16,13 +21,14 @@ import {
   type StoreSettings,
 } from "@/types";
 
-const UNAUTHORIZED_MESSAGE =
-  "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
 
 interface SettingsRow {
   currency: string;
   exchange_rate: number;
   whatsapp_number: string;
+  whatsapp_message: string;
+  whatsapp_product_message: string;
+  whatsapp_order_message: string;
   instagram_url: string;
   tiktok_url: string;
   facebook_url: string;
@@ -33,10 +39,33 @@ function mapSettingsRow(row: SettingsRow): StoreSettings {
     currency: row.currency === "EUR" ? "EUR" : "USD",
     exchangeRate: Number(row.exchange_rate),
     whatsappNumber: row.whatsapp_number,
+    whatsappMessage: row.whatsapp_message,
+    whatsappProductMessage: row.whatsapp_product_message,
+    whatsappOrderMessage: row.whatsapp_order_message,
     instagramUrl: row.instagram_url,
     tiktokUrl: row.tiktok_url,
     facebookUrl: row.facebook_url,
   };
+}
+
+function normalizeWhatsAppMessage(
+  value: unknown,
+  field: string,
+): string {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  const message = value.trim();
+
+  if (message.length > WHATSAPP_MESSAGE_MAX_LENGTH) {
+    throw new ActionError(
+      `El mensaje de WhatsApp no puede superar los ${WHATSAPP_MESSAGE_MAX_LENGTH} caracteres.`,
+      field,
+    );
+  }
+
+  return message;
 }
 
 function normalizeSettingsInput(input: StoreSettings): StoreSettings {
@@ -67,6 +96,19 @@ function normalizeSettingsInput(input: StoreSettings): StoreSettings {
       "whatsappNumber",
     );
   }
+
+  const whatsappMessage = normalizeWhatsAppMessage(
+    input.whatsappMessage,
+    "whatsappMessage",
+  );
+  const whatsappProductMessage = normalizeWhatsAppMessage(
+    input.whatsappProductMessage,
+    "whatsappProductMessage",
+  );
+  const whatsappOrderMessage = normalizeWhatsAppMessage(
+    input.whatsappOrderMessage,
+    "whatsappOrderMessage",
+  );
 
   const rawInstagram =
     typeof input.instagramUrl === "string" ? input.instagramUrl.trim() : "";
@@ -105,6 +147,9 @@ function normalizeSettingsInput(input: StoreSettings): StoreSettings {
     currency: input.currency,
     exchangeRate,
     whatsappNumber,
+    whatsappMessage,
+    whatsappProductMessage,
+    whatsappOrderMessage,
     instagramUrl,
     tiktokUrl,
     facebookUrl,
@@ -118,7 +163,7 @@ export async function saveSettingsAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   let settings: StoreSettings;
@@ -126,29 +171,42 @@ export async function saveSettingsAction(
   try {
     settings = normalizeSettingsInput(input);
   } catch (error) {
-    return actionFailure(error, "No se pudo guardar la configuración.");
+    return actionFailure(
+      error,
+      "No se pudo guardar la configuración.",
+      "saveSettingsAction.validate",
+    );
   }
 
   try {
     const saved = await withDb(async (client) => {
       const result = await client.query<SettingsRow>(
         `INSERT INTO store_settings
-           (id, currency, exchange_rate, whatsapp_number, instagram_url,
+           (id, currency, exchange_rate, whatsapp_number, whatsapp_message,
+            whatsapp_product_message, whatsapp_order_message, instagram_url,
             tiktok_url, facebook_url)
-         VALUES (1, $1, $2, $3, $4, $5, $6)
+         VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (id) DO UPDATE
            SET currency = EXCLUDED.currency,
                exchange_rate = EXCLUDED.exchange_rate,
                whatsapp_number = EXCLUDED.whatsapp_number,
+               whatsapp_message = EXCLUDED.whatsapp_message,
+               whatsapp_product_message = EXCLUDED.whatsapp_product_message,
+               whatsapp_order_message = EXCLUDED.whatsapp_order_message,
                instagram_url = EXCLUDED.instagram_url,
                tiktok_url = EXCLUDED.tiktok_url,
                facebook_url = EXCLUDED.facebook_url
          RETURNING currency, exchange_rate::float8 AS exchange_rate,
-                   whatsapp_number, instagram_url, tiktok_url, facebook_url`,
+                   whatsapp_number, whatsapp_message,
+                   whatsapp_product_message, whatsapp_order_message,
+                   instagram_url, tiktok_url, facebook_url`,
         [
           settings.currency,
           settings.exchangeRate,
           settings.whatsappNumber,
+          settings.whatsappMessage,
+          settings.whatsappProductMessage,
+          settings.whatsappOrderMessage,
           settings.instagramUrl,
           settings.tiktokUrl,
           settings.facebookUrl,
@@ -166,6 +224,10 @@ export async function saveSettingsAction(
       message: "Configuración actualizada. Los precios en Bs ya se recalcularon.",
     };
   } catch (error) {
-    return actionFailure(error, "No se pudo guardar la configuración.");
+    return actionFailure(
+      error,
+      "No se pudo guardar la configuración.",
+      "saveSettingsAction",
+    );
   }
 }

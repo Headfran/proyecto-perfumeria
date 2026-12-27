@@ -10,10 +10,12 @@ import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/context/StoreContext";
-import { BRAND } from "@/lib/brand";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
 import { productPath } from "@/lib/product-url";
-import { buildWhatsAppContactUrl } from "@/lib/whatsapp";
+import {
+  buildProductInquiryMessage,
+  buildWhatsAppContactUrl,
+} from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
 
@@ -118,12 +120,14 @@ export function ProductDetailContent({
     .sort((a, b) => similarityScore(b, product) - similarityScore(a, product))
     .slice(0, 4);
 
-  const contactBase = buildWhatsAppContactUrl(settings.whatsappNumber);
-  const contactUrl = contactBase
-    ? `${contactBase}?text=${encodeURIComponent(
-        `Hola ${BRAND.name}, me interesa ${product.brand} ${product.name} (${product.sizeMl} ml). Cantidad: ${quantity}.`,
-      )}`
-    : null;
+  const contactUrl = buildWhatsAppContactUrl(
+    settings.whatsappNumber,
+    buildProductInquiryMessage(
+      settings.whatsappProductMessage,
+      product,
+      quantity,
+    ),
+  );
 
   const noteGroups = [
     { label: "Salida", values: product.notes.top },

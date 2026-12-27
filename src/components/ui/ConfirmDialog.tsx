@@ -1,11 +1,16 @@
 "use client";
 
 import { useId } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import confirmStyles from "@/components/ui/ConfirmDialog.module.scss";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { LuxeDialog } from "@/components/ui/LuxeDialog";
 import { cn } from "@/lib/utils";
+
+interface ConfirmDialogAction {
+  label: string;
+  onClick: () => void;
+}
 
 interface ConfirmDialogProps {
   title: string;
@@ -15,6 +20,14 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
   danger?: boolean;
+  /** Mientras es true se bloquean cierres y botones para evitar dobles envíos. */
+  isConfirming?: boolean;
+  /** Texto del botón de confirmación mientras la acción está en curso. */
+  confirmingLabel?: string;
+  /** Error mostrado dentro del diálogo (los toasts quedan tras su capa superior). */
+  errorMessage?: string | null;
+  /** Acción opcional para recuperarse de un error (reintentar o recargar). */
+  errorAction?: ConfirmDialogAction | null;
 }
 
 export function ConfirmDialog({
@@ -25,16 +38,26 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   danger = true,
+  isConfirming = false,
+  confirmingLabel,
+  errorMessage,
+  errorAction,
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const errorId = useId();
+  const handleClose = () => {
+    if (!isConfirming) {
+      onCancel();
+    }
+  };
 
   return (
     <LuxeDialog
-      onClose={onCancel}
+      onClose={handleClose}
       size="sm"
       labelledBy={titleId}
-      describedBy={descriptionId}
+      describedBy={errorMessage ? `${descriptionId} ${errorId}` : descriptionId}
     >
       <div className={confirmStyles.content}>
         <div className={confirmStyles.row}>
@@ -60,11 +83,34 @@ export function ConfirmDialog({
           </div>
         </div>
 
-        <div className={confirmStyles.actions}>
+        {errorMessage ? (
+          <div
+            id={errorId}
+            role="alert"
+            className={confirmStyles.errorBox}
+          >
+            <p className={confirmStyles.errorText}>{errorMessage}</p>
+            {errorAction ? (
+              <button
+                type="button"
+                onClick={errorAction.onClick}
+                className={buttonClasses("outline", "sm")}
+              >
+                {errorAction.label}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div
+          aria-busy={isConfirming}
+          className={confirmStyles.actions}
+        >
           <button
             type="button"
             data-autofocus
-            onClick={onCancel}
+            onClick={handleClose}
+            disabled={isConfirming}
             className={buttonClasses("quiet", "md")}
           >
             {cancelLabel}
@@ -72,9 +118,22 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
+            disabled={isConfirming}
             className={buttonClasses(danger ? "danger" : "gold", "md")}
           >
-            {confirmLabel}
+            {isConfirming ? (
+              <>
+                <Loader2
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={1.6}
+                  className={confirmStyles.spin}
+                />
+                {confirmingLabel ?? `${confirmLabel}...`}
+              </>
+            ) : (
+              confirmLabel
+            )}
           </button>
         </div>
       </div>

@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -16,30 +23,45 @@ import {
 } from "@/components/admin/FormField";
 import settingsStyles from "@/components/admin/SettingsPanel.module.scss";
 import { buttonClasses } from "@/components/ui/buttonStyles";
-import { formInputClasses } from "@/components/ui/formStyles";
+import {
+  formInputClasses,
+  formTextareaClasses,
+} from "@/components/ui/formStyles";
 import { useToast } from "@/components/ui/Toast";
 import {
+  describeActionResultFailure,
+  describeClientError,
+} from "@/lib/client-errors";
+import {
   CURRENCY_SYMBOLS,
+  exchangeRateToCents,
   formatBaseAmount,
   formatBsAmount,
   formatExchangeRate,
+  formatExchangeRateCents,
   getCurrencyName,
   getRateLabel,
+  parseExchangeRateCentsInput,
   toBs,
 } from "@/lib/currency";
 import { normalizeExternalUrl } from "@/lib/link";
-import { parseDecimalInput } from "@/lib/number";
 import {
+  DEFAULT_WHATSAPP_MESSAGE,
+  DEFAULT_WHATSAPP_ORDER_MESSAGE,
+  DEFAULT_WHATSAPP_PRODUCT_MESSAGE,
   isValidWhatsAppNumber,
   normalizeWhatsAppNumber,
+  WHATSAPP_MESSAGE_MAX_LENGTH,
 } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 import type { Currency, Product, StoreSettings } from "@/types";
 
 interface SettingsFormState {
   currency: Currency;
-  exchangeRate: string;
   whatsappNumber: string;
+  whatsappMessage: string;
+  whatsappProductMessage: string;
+  whatsappOrderMessage: string;
   instagramUrl: string;
   tiktokUrl: string;
   facebookUrl: string;
@@ -48,6 +70,9 @@ interface SettingsFormState {
 type SettingsField =
   | "exchangeRate"
   | "whatsappNumber"
+  | "whatsappMessage"
+  | "whatsappProductMessage"
+  | "whatsappOrderMessage"
   | "instagramUrl"
   | "tiktokUrl"
   | "facebookUrl";
@@ -57,6 +82,9 @@ type SettingsErrors = Partial<Record<SettingsField, string>>;
 const FIELD_ORDER: SettingsField[] = [
   "exchangeRate",
   "whatsappNumber",
+  "whatsappMessage",
+  "whatsappProductMessage",
+  "whatsappOrderMessage",
   "instagramUrl",
   "tiktokUrl",
   "facebookUrl",
@@ -65,6 +93,9 @@ const FIELD_ORDER: SettingsField[] = [
 const FIELD_IDS: Record<SettingsField, string> = {
   exchangeRate: "settings-rate",
   whatsappNumber: "settings-whatsapp",
+  whatsappMessage: "settings-whatsapp-message",
+  whatsappProductMessage: "settings-whatsapp-product-message",
+  whatsappOrderMessage: "settings-whatsapp-order-message",
   instagramUrl: "settings-instagram",
   tiktokUrl: "settings-tiktok",
   facebookUrl: "settings-facebook",
@@ -81,10 +112,16 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<SettingsErrors>({});
+  const rateInputRef = useRef<HTMLInputElement>(null);
+  const [rateCents, setRateCents] = useState(() =>
+    exchangeRateToCents(settings.exchangeRate),
+  );
   const [form, setForm] = useState<SettingsFormState>({
     currency: settings.currency,
-    exchangeRate: formatExchangeRate(settings.exchangeRate),
     whatsappNumber: settings.whatsappNumber,
+    whatsappMessage: settings.whatsappMessage,
+    whatsappProductMessage: settings.whatsappProductMessage,
+    whatsappOrderMessage: settings.whatsappOrderMessage,
     instagramUrl: settings.instagramUrl,
     tiktokUrl: settings.tiktokUrl,
     facebookUrl: settings.facebookUrl,
@@ -104,7 +141,43 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
     }
   };
 
-  const parsedRate = parseDecimalInput(form.exchangeRate);
+  useEffect(() => {
+    const input = rateInputRef.current;
+
+    if (!input || document.activeElement !== input) {
+      return;
+    }
+
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  }, [rateCents]);
+
+  const clearRateError = () => {
+    setErrors((previous) =>
+      previous.exchangeRate
+        ? { ...previous, exchangeRate: undefined }
+        : previous,
+    );
+  };
+
+  const handleRateChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setRateCents(parseExchangeRateCentsInput(event.target.value));
+    clearRateError();
+  };
+
+  const handleRatePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    const pasted = event.clipboardData.getData("text");
+
+    if (!/\d/.test(pasted)) {
+      return;
+    }
+
+    setRateCents(parseExchangeRateCentsInput(pasted));
+    clearRateError();
+  };
+
+  const parsedRate = rateCents / 100;
   const previewRate =
     Number.isFinite(parsedRate) && parsedRate > 0
       ? Math.round(parsedRate * 100) / 100
@@ -133,6 +206,22 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
     if (!isValidWhatsAppNumber(whatsappNumber)) {
       nextErrors.whatsappNumber =
         "Ingresa un número con código de país (entre 10 y 15 dígitos).";
+    }
+
+    const whatsappMessage = form.whatsappMessage.trim();
+    const whatsappProductMessage = form.whatsappProductMessage.trim();
+    const whatsappOrderMessage = form.whatsappOrderMessage.trim();
+
+    if (whatsappMessage.length > WHATSAPP_MESSAGE_MAX_LENGTH) {
+      nextErrors.whatsappMessage = `El mensaje no puede superar los ${WHATSAPP_MESSAGE_MAX_LENGTH} caracteres.`;
+    }
+
+    if (whatsappProductMessage.length > WHATSAPP_MESSAGE_MAX_LENGTH) {
+      nextErrors.whatsappProductMessage = `El mensaje no puede superar los ${WHATSAPP_MESSAGE_MAX_LENGTH} caracteres.`;
+    }
+
+    if (whatsappOrderMessage.length > WHATSAPP_MESSAGE_MAX_LENGTH) {
+      nextErrors.whatsappOrderMessage = `El mensaje no puede superar los ${WHATSAPP_MESSAGE_MAX_LENGTH} caracteres.`;
     }
 
     const instagramUrl = normalizeExternalUrl(form.instagramUrl);
@@ -175,9 +264,20 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
       currency: form.currency,
       exchangeRate,
       whatsappNumber,
+      whatsappMessage,
+      whatsappProductMessage,
+      whatsappOrderMessage,
       instagramUrl,
       tiktokUrl,
       facebookUrl,
+    };
+
+    const retrySave = () => {
+      const formElement = document.getElementById("settings-form");
+
+      if (formElement instanceof HTMLFormElement) {
+        formElement.requestSubmit();
+      }
     };
 
     setIsSubmitting(true);
@@ -190,17 +290,27 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
           setErrors(result.fieldErrors as SettingsErrors);
         }
 
-        notify(result.message, {
+        const notice = describeActionResultFailure(
+          result,
+          "No se pudo guardar la configuración",
+          retrySave,
+        );
+
+        notify(notice.message, {
           tone: "error",
-          title: "No se pudo guardar la configuración",
+          title: notice.title,
+          action: notice.action,
         });
         return;
       }
 
+      setRateCents(exchangeRateToCents(result.data.exchangeRate));
       setForm({
         currency: result.data.currency,
-        exchangeRate: formatExchangeRate(result.data.exchangeRate),
         whatsappNumber: result.data.whatsappNumber,
+        whatsappMessage: result.data.whatsappMessage,
+        whatsappProductMessage: result.data.whatsappProductMessage,
+        whatsappOrderMessage: result.data.whatsappOrderMessage,
         instagramUrl: result.data.instagramUrl,
         tiktokUrl: result.data.tiktokUrl,
         facebookUrl: result.data.facebookUrl,
@@ -213,9 +323,11 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
       router.refresh();
     } catch (error) {
       console.error("Error al guardar la configuración:", error);
-      notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+      const feedback = describeClientError(error, retrySave);
+      notify(feedback.message, {
         tone: "error",
-        title: "No se pudo guardar la configuración",
+        title: feedback.title,
+        action: feedback.action,
       });
     } finally {
       setIsSubmitting(false);
@@ -225,12 +337,27 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
   const rateErrorId = getFieldDescriptionId(
     "settings-rate",
     errors.exchangeRate,
-    "Escribe la tasa con dos decimales, por ejemplo 36,50.",
+    "Escribe los dígitos; se interpretan como céntimos. Ej. 9485 → 94,85.",
   );
   const whatsappErrorId = getFieldDescriptionId(
     "settings-whatsapp",
     errors.whatsappNumber,
     "Solo números, con código de país. Ej. 584121234567.",
+  );
+  const whatsappMessageErrorId = getFieldDescriptionId(
+    "settings-whatsapp-message",
+    errors.whatsappMessage,
+    "Se usa en el botón flotante y en los enlaces de contacto.",
+  );
+  const whatsappProductMessageErrorId = getFieldDescriptionId(
+    "settings-whatsapp-product-message",
+    errors.whatsappProductMessage,
+    "Variables: {marca}, {producto}, {ml} y {cantidad}.",
+  );
+  const whatsappOrderMessageErrorId = getFieldDescriptionId(
+    "settings-whatsapp-order-message",
+    errors.whatsappOrderMessage,
+    "Se muestra al inicio del resumen del pedido.",
   );
   const instagramErrorId = getFieldDescriptionId(
     "settings-instagram",
@@ -260,7 +387,12 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
         </p> */}
       </header>
 
-      <form onSubmit={handleSubmit} noValidate className={settingsStyles.form}>
+      <form
+        id="settings-form"
+        onSubmit={handleSubmit}
+        noValidate
+        className={settingsStyles.form}
+      >
         <div className={settingsStyles.grid}>
           <section className={settingsStyles.card}>
             <div className={settingsStyles.cardHeader}>
@@ -354,19 +486,20 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
                 id="settings-rate"
                 label={`Tasa de cambio (${getRateLabel(form.currency)})`}
                 error={errors.exchangeRate}
-                hint="Escribe la tasa con dos decimales, por ejemplo 36,50."
+                hint="Escribe los dígitos; se interpretan como céntimos. Ej. 9485 → 94,85."
                 required
               >
                 <input
                   id="settings-rate"
+                  ref={rateInputRef}
                   type="text"
-                  inputMode="decimal"
-                  value={form.exchangeRate}
-                  onChange={(event) =>
-                    updateField("exchangeRate", event.target.value)
-                  }
-                  placeholder="36,50"
+                  inputMode="numeric"
+                  value={formatExchangeRateCents(rateCents)}
+                  onChange={handleRateChange}
+                  onPaste={handleRatePaste}
+                  placeholder="0,00"
                   autoComplete="off"
+                  spellCheck={false}
                   required
                   aria-invalid={Boolean(errors.exchangeRate)}
                   aria-describedby={rateErrorId}
@@ -405,8 +538,9 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
                 Pedidos y contacto
               </h2>
               <p className={settingsStyles.cardDescription}>
-                El WhatsApp recibe el resumen de cada pedido. Los enlaces
-                sociales aparecen en el pie de la tienda.
+                El WhatsApp recibe el resumen de cada pedido y los mensajes
+                automáticos. Personalízalos aquí; los enlaces sociales aparecen
+                en el pie de la tienda.
               </p>
             </div>
           </div>
@@ -434,6 +568,78 @@ export function SettingsPanel({ settings, products }: SettingsPanelProps) {
                 aria-invalid={Boolean(errors.whatsappNumber)}
                 aria-describedby={whatsappErrorId}
                 className={formInputClasses(Boolean(errors.whatsappNumber))}
+              />
+            </FormField>
+
+            <FormField
+              id="settings-whatsapp-message"
+              label="Mensaje del botón flotante"
+              error={errors.whatsappMessage}
+              hint="Se usa en el botón general y en los enlaces de contacto. Si lo dejas vacío se usa el mensaje por defecto."
+              className={settingsStyles.fullWidth}
+            >
+              <textarea
+                id="settings-whatsapp-message"
+                rows={2}
+                value={form.whatsappMessage}
+                onChange={(event) =>
+                  updateField("whatsappMessage", event.target.value)
+                }
+                placeholder={DEFAULT_WHATSAPP_MESSAGE}
+                maxLength={WHATSAPP_MESSAGE_MAX_LENGTH}
+                aria-invalid={Boolean(errors.whatsappMessage)}
+                aria-describedby={whatsappMessageErrorId}
+                className={formTextareaClasses(
+                  Boolean(errors.whatsappMessage),
+                )}
+              />
+            </FormField>
+
+            <FormField
+              id="settings-whatsapp-product-message"
+              label="Mensaje de consulta de producto"
+              error={errors.whatsappProductMessage}
+              hint="Variables disponibles: {marca}, {producto}, {ml} y {cantidad}. Si lo dejas vacío se usa el mensaje por defecto."
+              className={settingsStyles.fullWidth}
+            >
+              <textarea
+                id="settings-whatsapp-product-message"
+                rows={3}
+                value={form.whatsappProductMessage}
+                onChange={(event) =>
+                  updateField("whatsappProductMessage", event.target.value)
+                }
+                placeholder={DEFAULT_WHATSAPP_PRODUCT_MESSAGE}
+                maxLength={WHATSAPP_MESSAGE_MAX_LENGTH}
+                aria-invalid={Boolean(errors.whatsappProductMessage)}
+                aria-describedby={whatsappProductMessageErrorId}
+                className={formTextareaClasses(
+                  Boolean(errors.whatsappProductMessage),
+                )}
+              />
+            </FormField>
+
+            <FormField
+              id="settings-whatsapp-order-message"
+              label="Mensaje inicial del pedido"
+              error={errors.whatsappOrderMessage}
+              hint="Se muestra al inicio del resumen enviado desde la bolsa. Si lo dejas vacío se usa el mensaje por defecto."
+              className={settingsStyles.fullWidth}
+            >
+              <textarea
+                id="settings-whatsapp-order-message"
+                rows={2}
+                value={form.whatsappOrderMessage}
+                onChange={(event) =>
+                  updateField("whatsappOrderMessage", event.target.value)
+                }
+                placeholder={DEFAULT_WHATSAPP_ORDER_MESSAGE}
+                maxLength={WHATSAPP_MESSAGE_MAX_LENGTH}
+                aria-invalid={Boolean(errors.whatsappOrderMessage)}
+                aria-describedby={whatsappOrderMessageErrorId}
+                className={formTextareaClasses(
+                  Boolean(errors.whatsappOrderMessage),
+                )}
               />
             </FormField>
 

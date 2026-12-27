@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/context/StoreContext";
+import { describeClientError } from "@/lib/client-errors";
 import {
   CATALOG_ALL_FILTER,
   CATALOG_ALL_SUBCATEGORY,
@@ -297,6 +298,7 @@ export function useCatalogFilters(): CatalogFiltersModel {
     page: 1,
   }));
   const [isLoading, setIsLoading] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   const [direction, setDirection] =
     useState<CatalogTransitionDirection>("neutral");
   const { notify } = useToast();
@@ -600,9 +602,16 @@ export function useCatalogFilters(): CatalogFiltersModel {
         }
 
         console.error("No se pudo cargar la página del catálogo:", error);
-        notify("No se pudo cargar el catálogo. Inténtalo de nuevo.", {
+        const retry = () => setRetryTick((tick) => tick + 1);
+
+        // Fuerza que el efecto vuelva a pedir la misma página al reintentar.
+        loadedKeyRef.current = "";
+
+        const feedback = describeClientError(error, retry);
+        notify(feedback.message, {
           tone: "error",
-          title: "Catálogo",
+          title: feedback.title,
+          action: feedback.action,
         });
         setIsLoading(false);
       }
@@ -627,6 +636,7 @@ export function useCatalogFilters(): CatalogFiltersModel {
     notify,
     registerProducts,
     requestKey,
+    retryTick,
     searchQuery,
   ]);
 

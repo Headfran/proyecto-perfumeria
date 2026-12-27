@@ -72,6 +72,14 @@ psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/006_banner
 
 La `006_banner_product_action.sql` amplía las restricciones `CHECK` de `cta_action_type` y `cta_action_meta` para aceptar `{"productId":"<uuid>"}`. El enlace `/producto/<slug>/` se sincroniza desde la aplicación al guardar el banner.
 
+Para que los mensajes automáticos de WhatsApp (botón flotante, consulta de producto y resumen de la bolsa) sean editables desde Configuración, aplica la migración aditiva e idempotente `007_whatsapp_messages.sql`. Los valores por defecto son los mensajes que antes estaban fijos en el código:
+
+```bash
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/007_whatsapp_messages.sql
+```
+
+La `007_whatsapp_messages.sql` añade `store_settings.whatsapp_message`, `whatsapp_product_message` y `whatsapp_order_message`. Se puede re-ejecutar sin perder los mensajes ya personalizados.
+
 ### 3. Variables de entorno
 
 Copia `.env.example` a `.env.local` y rellena los valores:
@@ -104,7 +112,7 @@ pnpm dev
 * Tienda pública: `http://localhost:3000`
 * Panel: `http://localhost:3000/admin` → redirige a `/admin/login` si no hay sesión.
 
-> La cookie de sesión se emite con `Secure`. Funciona en `localhost` (contexto seguro), pero si accedes por una IP por HTTP el navegador podría no guardarla; usa `localhost` o HTTPS.
+> En producción la cookie de sesión se emite con `Secure`. En desarrollo se omite para permitir HTTP local; si usas `next start` local por una IP sin HTTPS, el navegador podría no guardarla, así que usa `localhost` o HTTPS.
 
 ## Scripts
 
@@ -133,8 +141,10 @@ src/
 │   └── settings.ts           # store_settings
 ├── app/
 │   ├── page.tsx              # portada dinámica: lee PostgreSQL y monta StoreProvider
+│   ├── error.tsx             # pantalla de error clasificada (sin conexión, versión, timeout...)
 │   └── admin/
 │       ├── layout.tsx        # metadata noindex
+│       ├── error.tsx         # mismo tratamiento de errores dentro del panel
 │       ├── login/page.tsx    # login (redirige a /admin si ya hay sesión)
 │       └── (dashboard)/      # layout protegido + página /admin
 ├── components/
@@ -144,7 +154,10 @@ src/
 │   └── ui/                   # botones, diálogos, toast, inputs, imagen...
 ├── context/StoreContext.tsx  # datos del servidor + bolsa/búsqueda en cliente
 ├── lib/
-│   ├── db.ts                 # pg + Hyperdrive / DATABASE_URL
+│   ├── db.ts                 # pg + Hyperdrive / DATABASE_URL + logging de errores
+│   ├── client-errors.ts      # clasificación de errores en cliente (offline/versión/timeout)
+│   ├── error-details.ts      # extrae mensaje, código PostgreSQL, constraint y digest
+│   ├── server-log.ts         # logging estructurado en una línea JSON
 │   ├── auth.ts               # JWT, cookie, bcrypt
 │   ├── storage/r2.ts         # uploadImage / deleteImage / validateImageForUpload
 │   ├── product-queries.ts    # LIMIT/OFFSET, filtros, búsqueda y totales en PostgreSQL
@@ -162,6 +175,7 @@ database/
 ├── migrations/004_banner_actions.sql
 ├── migrations/005_update_cdn_urls.sql
 ├── migrations/006_banner_product_action.sql
+├── migrations/007_whatsapp_messages.sql
 └── seed.sql                  # 4 categorías, 12 subcategorías, 8 productos, 72 notas, 3 banners y settings
 ```
 
@@ -187,7 +201,9 @@ database/
 | `saveProductAction` / `deleteProductAction` | Crear/editar/eliminar productos. Valida en servidor que la subcategoría (opcional) pertenezca a la categoría seleccionada. Las notas se reemplazan con `DELETE` + `INSERT` dentro de la misma transacción. |
 | `saveBannerAction` / `moveBannerAction` / `setBannerActiveAction` / `deleteBannerAction` | CRUD de banners, orden por `sort_order` y estado activo. |
 | `createCategoryAction` / `renameCategoryAction` / `moveCategoryAction` / `deleteCategoryAction` | Categorías dinámicas con slug único y orden. Al crear una categoría se insertan en la misma transacción las subcategorías Dama, Caballero y Unisex. |
-| `saveSettingsAction` | Moneda base (USD/EUR), tasa, WhatsApp y redes sociales. |
+| `saveSettingsAction` | Moneda base (USD/EUR), tasa, WhatsApp, mensajes automáticos de WhatsApp y redes sociales. |
+
+Los errores inesperados de Server Actions, del endpoint `/api/catalog` y de la capa de base de datos se registran como una línea JSON con `event`, `action`/`route` y `error` (`name`, `message`, `code` de PostgreSQL, `constraint`, `digest` y `stack`). En Cloudflare se pueden seguir con `pnpm exec wrangler tail` y filtrar por `event` o `code`. En el cliente, los fallos se clasifican entre sin conexión, nueva versión desplegada (Server Action obsoleto), timeout de base de datos y error del servidor, con acciones de **Reintentar** o **Recargar** cuando aplica.
 
 ### Categorías dinámicas
 
@@ -214,9 +230,10 @@ La tabla `categories` alimenta los pills de filtro del catálogo público, el `<
 
 * Solo existe el acceso del dueño; no hay endpoint de registro.
 * Contraseña: hash bcrypt (coste 12) en `admin_users.password_hash`; nunca se guarda en claro. El script `scripts/create-admin.mjs` hace el hash e inserta/actualiza.
-* Sesión: JWT HS256 firmado con `jose` y `AUTH_SECRET` (mínimo 32 caracteres), con `sub`, `email`, `issuer`, `audience`, `iat` y expiración de 7 días.
-* Cookie: `parfums_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age` de 7 días.
-* El layout protegido de `/admin` redirige a `/admin/login`; todas las acciones administrativas vuelven a comprobar la sesión en servidor.
+* Sesión: JWT HS256 firmado con `jose` y `AUTH_SECRET` (mínimo 32 caracteres), con `sub`, `email`, `issuer`, `audience`, `iat` y expiración de 24 horas.
+* Cookie: `parfums_session`, `HttpOnly`, `Secure` en producción, `SameSite=Lax`, `Path=/`, `Max-Age` de 24 horas.
+* El layout protegido de `/admin` redirige a `/admin/login`; todas las acciones administrativas vuelven a comprobar la sesión en servidor y devuelven `SESSION_EXPIRED` si ya no es válida.
+* `POST /api/auth/refresh` valida la sesión actual y emite un JWT y una cookie nuevos por otras 24 horas. El panel lo llama en silencio cada 30 minutos y al volver a enfocar o hacer visible la pestaña.
 
 ### Base de datos
 
@@ -225,7 +242,7 @@ La tabla `categories` alimenta los pills de filtro del catálogo público, el `<
 * `products`: `category_id UUID REFERENCES categories(id) ON DELETE RESTRICT`, `subcategory_id UUID REFERENCES subcategories(id) ON DELETE SET NULL`, `price NUMERIC(12,2)`, `size_ml`, `is_available BOOLEAN`, `featured`, `image_url`, `image_key`, timestamps.
 * `product_notes`: pirámide olfativa normalizada por `(product_id, layer, position)` con `layer IN ('top','heart','base')` y `ON DELETE CASCADE`.
 * `banners`: textos, `link`, `sort_order`, `is_active`, `image_url`, `image_key`, timestamps.
-* `store_settings`: fila única (`id = 1`), moneda `USD|EUR`, tasa, WhatsApp, Instagram y TikTok.
+* `store_settings`: fila única (`id = 1`), moneda `USD|EUR`, tasa, WhatsApp, mensajes automáticos de WhatsApp, Instagram y TikTok.
 * `admin_users`: email único normalizado en minúsculas y `password_hash`.
 * `database/seed.sql` es idempotente: 4 categorías, 12 subcategorías por defecto, 8 productos (con subcategoría asignada en una base nueva), 72 notas, 3 banners y la configuración base. No siembra ningún administrador.
 
@@ -268,7 +285,7 @@ El esquema, las migraciones y las consultas se validaron contra PostgreSQL embeb
    pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
    ```
 
-5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql`, `005_update_cdn_urls.sql` y `006_banner_product_action.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
+5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql`, `005_update_cdn_urls.sql`, `006_banner_product_action.sql` y `007_whatsapp_messages.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
 
 6. Construye y despliega:
 

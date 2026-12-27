@@ -1,7 +1,11 @@
 "use server";
 
 import type { Client } from "pg";
-import { ActionError, actionFailure } from "@/lib/action-result";
+import {
+  ActionError,
+  actionFailure,
+  sessionExpiredFailure,
+} from "@/lib/action-result";
 import { getSession } from "@/lib/auth";
 import { withDb, withTransaction } from "@/lib/db";
 import { revalidateStorefrontAndAdmin } from "@/lib/revalidate";
@@ -9,8 +13,6 @@ import { slugify } from "@/lib/slug";
 import { isUuid } from "@/lib/validation";
 import type { ActionResult, Category } from "@/types";
 
-const UNAUTHORIZED_MESSAGE =
-  "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
 const MAX_CATEGORY_NAME_LENGTH = 60;
 
 interface CategoryRow {
@@ -138,7 +140,7 @@ export async function createCategoryAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   let name: string;
@@ -146,7 +148,11 @@ export async function createCategoryAction(
   try {
     name = normalizeCategoryName(nameInput);
   } catch (error) {
-    return actionFailure(error, "No se pudo crear la categoría.");
+    return actionFailure(
+      error,
+      "No se pudo crear la categoría.",
+      "createCategoryAction.validate",
+    );
   }
 
   try {
@@ -187,7 +193,11 @@ export async function createCategoryAction(
       };
     }
 
-    return actionFailure(error, "No se pudo crear la categoría.");
+    return actionFailure(
+      error,
+      "No se pudo crear la categoría.",
+      "createCategoryAction",
+    );
   }
 }
 
@@ -199,7 +209,7 @@ export async function renameCategoryAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(categoryId)) {
@@ -211,7 +221,11 @@ export async function renameCategoryAction(
   try {
     name = normalizeCategoryName(nameInput);
   } catch (error) {
-    return actionFailure(error, "No se pudo renombrar la categoría.");
+    return actionFailure(
+      error,
+      "No se pudo renombrar la categoría.",
+      "renameCategoryAction.validate",
+    );
   }
 
   try {
@@ -263,7 +277,11 @@ export async function renameCategoryAction(
       };
     }
 
-    return actionFailure(error, "No se pudo renombrar la categoría.");
+    return actionFailure(
+      error,
+      "No se pudo renombrar la categoría.",
+      "renameCategoryAction",
+    );
   }
 }
 
@@ -275,7 +293,7 @@ export async function moveCategoryAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(categoryId) || (direction !== -1 && direction !== 1)) {
@@ -331,7 +349,11 @@ export async function moveCategoryAction(
         : "La categoría ya está en el extremo.",
     };
   } catch (error) {
-    return actionFailure(error, "No se pudo reordenar la categoría.");
+    return actionFailure(
+      error,
+      "No se pudo reordenar la categoría.",
+      "moveCategoryAction",
+    );
   }
 }
 
@@ -345,7 +367,7 @@ export async function deleteCategoryAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(categoryId)) {
@@ -386,7 +408,11 @@ export async function deleteCategoryAction(
       };
     }
 
-    return actionFailure(error, "No se pudo eliminar la categoría.");
+    return actionFailure(
+      error,
+      "No se pudo eliminar la categoría.",
+      "deleteCategoryAction",
+    );
   }
 
   revalidateStorefrontAndAdmin();

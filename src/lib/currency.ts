@@ -34,6 +34,45 @@ export function formatExchangeRate(rate: number): string {
   return bolivarNumberFormatter.format(safeAmount(rate));
 }
 
+/**
+ * Convierte la tasa de BD a céntimos enteros para el input posicional.
+ * Ej. 94.85 → 9485.
+ */
+export function exchangeRateToCents(rate: number): number {
+  if (!Number.isFinite(rate) || rate <= 0) {
+    return 0;
+  }
+
+  // 12 dígitos de céntimos = 9.999.999.999,99 (límite seguro para NUMERIC(14,4)).
+  return Math.min(Math.round(rate * 100), 999_999_999_999);
+}
+
+/** Formatea céntimos como tasa editable con dos decimales: 9485 → "94,85". */
+export function formatExchangeRateCents(cents: number): string {
+  const safeCents = Number.isFinite(cents) ? Math.max(0, Math.trunc(cents)) : 0;
+
+  return formatExchangeRate(safeCents / 100);
+}
+
+/**
+ * Interpreta lo que hay en el input como céntimos posicionales: los dígitos
+ * entran por la derecha y se ignoran separadores y caracteres no numéricos.
+ * Ej. "0,009" → 9; "94,85" → 9485; "9485" → 9485.
+ */
+export function parseExchangeRateCentsInput(value: string): number {
+  const digits = value
+    .replace(/\D/g, "")
+    .replace(/^0+(?=\d)/, "")
+    .slice(0, 12);
+
+  if (!digits) {
+    return 0;
+  }
+
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 /** Convierte un importe de la moneda base a bolívares, redondeando a 2 decimales. */
 export function toBs(amount: number, exchangeRate: number): number {
   if (!Number.isFinite(amount) || !Number.isFinite(exchangeRate)) {

@@ -51,6 +51,7 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
         exchangeRate: settings.exchangeRate,
         customerName: orderName,
         note: orderNote,
+        orderMessage: settings.whatsappOrderMessage,
       }),
     [cartLines, orderName, orderNote, settings],
   );

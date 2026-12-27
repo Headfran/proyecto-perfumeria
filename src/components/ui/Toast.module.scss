@@ -70,6 +70,28 @@
   color: $foreground;
 }
 
+.action {
+  margin-top: 0.75rem;
+  border: 1px solid rgba($gold, 0.45);
+  border-radius: $radius-sm;
+  background-color: rgba($gold, 0.1);
+  padding: 0.5rem 0.85rem;
+  font-family: $font-sans;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: $gold-light;
+  transition:
+    background-color $transition-base,
+    border-color $transition-base;
+
+  &:hover {
+    border-color: $gold;
+    background-color: rgba($gold, 0.18);
+  }
+}
+
 .close {
   display: inline-flex;
   align-items: center;

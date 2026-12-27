@@ -154,6 +154,15 @@ export interface StoreSettings {
   exchangeRate: number;
   /** Número de WhatsApp del negocio, con código de país */
   whatsappNumber: string;
+  /** Mensaje inicial del botón general/contacto de WhatsApp. */
+  whatsappMessage: string;
+  /**
+   * Plantilla para consultar por un producto. Admite las variables
+   * `{marca}`, `{producto}`, `{ml}` y `{cantidad}`.
+   */
+  whatsappProductMessage: string;
+  /** Texto inicial del resumen de pedido que se envía desde la bolsa. */
+  whatsappOrderMessage: string;
   instagramUrl: string;
   tiktokUrl: string;
   facebookUrl: string;
@@ -275,6 +284,17 @@ export interface BannerInput {
   imageFile?: File | null;
 }
 
+export const SESSION_EXPIRED = "SESSION_EXPIRED" as const;
+
+export const SESSION_EXPIRED_MESSAGE =
+  "Tu sesión expiró. Vuelve a iniciar sesión.";
+
+export type ActionErrorKind =
+  | "validation"
+  | "server"
+  | "timeout"
+  | typeof SESSION_EXPIRED;
+
 export type ActionResult<T = null> =
   | {
       ok: true;
@@ -285,6 +305,7 @@ export type ActionResult<T = null> =
       ok: false;
       message: string;
       fieldErrors?: Record<string, string>;
+      errorKind?: ActionErrorKind;
     };
 
 /** Estado que usa useActionState en el login. */

@@ -15,10 +15,16 @@ import { cn } from "@/lib/utils";
 
 type ToastTone = "success" | "error" | "info";
 
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface ToastOptions {
   tone?: ToastTone;
   title?: string;
   duration?: number;
+  action?: ToastAction;
 }
 
 interface ToastItem {
@@ -26,6 +32,7 @@ interface ToastItem {
   message: string;
   tone: ToastTone;
   title?: string;
+  action?: ToastAction;
 }
 
 interface ToastContextValue {
@@ -64,13 +71,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         message,
         tone: options.tone ?? "success",
         title: options.title,
+        action: options.action,
       };
 
       setToasts((previous) => [...previous.slice(-2), toast]);
 
       timers.current[id] = setTimeout(
         () => dismiss(id),
-        options.duration ?? 3800,
+        options.duration ?? (options.action ? 8000 : 3800),
       );
     },
     [dismiss],
@@ -112,6 +120,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <p className={toastStyles.title}>{toast.title}</p>
                 ) : null}
                 <p className={toastStyles.message}>{toast.message}</p>
+                {toast.action ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.action?.onClick();
+                      dismiss(toast.id);
+                    }}
+                    className={toastStyles.action}
+                  >
+                    {toast.action.label}
+                  </button>
+                ) : null}
               </div>
               <button
                 type="button"

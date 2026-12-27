@@ -14,6 +14,7 @@ import { BRAND } from "@/lib/brand";
 import { normalizeExternalUrl } from "@/lib/link";
 import {
   buildWhatsAppContactUrl,
+  DEFAULT_WHATSAPP_MESSAGE,
   isValidWhatsAppNumber,
 } from "@/lib/whatsapp";
 
@@ -21,7 +22,10 @@ export function SiteFooter() {
   const { settings } = useStore();
   const instagramUrl = normalizeExternalUrl(settings.instagramUrl);
   const tiktokUrl = normalizeExternalUrl(settings.tiktokUrl);
-  const whatsappUrl = buildWhatsAppContactUrl(settings.whatsappNumber);
+  const whatsappUrl = buildWhatsAppContactUrl(
+    settings.whatsappNumber,
+    settings.whatsappMessage.trim() || DEFAULT_WHATSAPP_MESSAGE,
+  );
   const year = new Date().getFullYear();
 
   const socialLinks = [

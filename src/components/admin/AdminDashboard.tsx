@@ -16,6 +16,7 @@ import { BannersPanel } from "@/components/admin/BannersPanel";
 import { CategoriesPanel } from "@/components/admin/CategoriesPanel";
 import { ProductsPanel } from "@/components/admin/ProductsPanel";
 import { SettingsPanel } from "@/components/admin/SettingsPanel";
+import { useAdminSessionKeepAlive } from "@/components/admin/useAdminSessionKeepAlive";
 import adminStyles from "@/components/admin/AdminDashboard.module.scss";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { buttonClasses } from "@/components/ui/buttonStyles";
@@ -53,6 +54,8 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
   } = data;
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
   const [isLoggingOut, startLogout] = useTransition();
+
+  useAdminSessionKeepAlive();
 
   const handleLogout = () => {
     startLogout(() => {

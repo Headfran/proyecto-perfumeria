@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { withDb } from "@/lib/db";
 
 export const SESSION_COOKIE_NAME = "parfums_session";
-export const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;
+/** 24 horas en segundos. El keep-alive renueva el JWT y la cookie. */
+export const SESSION_DURATION_SECONDS = 86400;
 
 const JWT_ALGORITHM = "HS256";
 const JWT_ISSUER = "parfums";
@@ -63,7 +64,7 @@ export async function authenticateAdmin(
     );
 
     return result.rows[0] ?? null;
-  });
+  }, "authenticateAdmin");
 
   if (!row) {
     return null;
@@ -130,28 +131,41 @@ export async function getSession(): Promise<AdminSession | null> {
   }
 }
 
+export function getSessionCookieOptions() {
+  return {
+    httpOnly: true,
+    // Las cookies Secure son obligatorias en producción; en local se omiten
+    // para que el panel funcione también por HTTP fuera de localhost.
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: SESSION_DURATION_SECONDS,
+  };
+}
+
+export function getExpiredSessionCookieOptions() {
+  return {
+    ...getSessionCookieOptions(),
+    maxAge: 0,
+  };
+}
+
 export async function setSessionCookie(token: string): Promise<void> {
   const cookieStore = await cookies();
 
-  cookieStore.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    // Las cookies Secure funcionan en localhost (contexto seguro) y son
-    // obligatorias en producción; nunca se expone el token a JavaScript.
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_DURATION_SECONDS,
-  });
+  cookieStore.set(
+    SESSION_COOKIE_NAME,
+    token,
+    getSessionCookieOptions(),
+  );
 }
 
 export async function clearSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
 
-  cookieStore.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
+  cookieStore.set(
+    SESSION_COOKIE_NAME,
+    "",
+    getExpiredSessionCookieOptions(),
+  );
 }

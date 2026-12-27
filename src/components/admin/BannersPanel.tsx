@@ -24,6 +24,11 @@ import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
 import { describeBannerAction } from "@/lib/banner-actions";
+import {
+  describeActionResultFailure,
+  describeClientError,
+  type ClientErrorAction,
+} from "@/lib/client-errors";
 import { cn } from "@/lib/utils";
 import type {
   ActionResult,
@@ -58,21 +63,39 @@ export function BannersPanel({
   const [isPending, startTransition] = useTransition();
   const [editor, setEditor] = useState<BannerEditor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Banner | null>(null);
+  const [deleteError, setDeleteError] = useState<{
+    message: string;
+    action?: ClientErrorAction;
+  } | null>(null);
 
   const runAction = (
     action: () => Promise<ActionResult<unknown>>,
     onSuccess?: () => void,
+    onError?: (
+      feedback: { message: string; action?: ClientErrorAction } | null,
+    ) => void,
   ) => {
     if (isPending) {
       return;
     }
+
+    const retry = () => runAction(action, onSuccess, onError);
+
+    onError?.(null);
 
     startTransition(async () => {
       try {
         const result = await action();
 
         if (!result.ok) {
-          notify(result.message, { tone: "error", title: "Banners" });
+          const notice = describeActionResultFailure(result, "Banners", retry);
+
+          onError?.({ message: notice.message, action: notice.action });
+          notify(notice.message, {
+            tone: "error",
+            title: notice.title,
+            action: notice.action,
+          });
           return;
         }
 
@@ -81,12 +104,24 @@ export function BannersPanel({
         router.refresh();
       } catch (error) {
         console.error("Error al actualizar los banners:", error);
-        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        const feedback = describeClientError(error, retry);
+
+        onError?.({
+          message: feedback.message,
+          action: feedback.action,
+        });
+        notify(feedback.message, {
           tone: "error",
-          title: "Banners",
+          title: feedback.title,
+          action: feedback.action,
         });
       }
     });
+  };
+
+  const requestDelete = (banner: Banner) => {
+    setDeleteError(null);
+    setPendingDelete(banner);
   };
 
   const handleDelete = () => {
@@ -98,6 +133,7 @@ export function BannersPanel({
     runAction(
       () => deleteBannerAction(target.id),
       () => setPendingDelete(null),
+      setDeleteError,
     );
   };
 
@@ -285,7 +321,7 @@ export function BannersPanel({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPendingDelete(banner)}
+                        onClick={() => requestDelete(banner)}
                         aria-label={`Eliminar ${banner.title}`}
                         title="Eliminar"
                         disabled={isPending}
@@ -355,7 +391,14 @@ export function BannersPanel({
           title="Eliminar banner"
           description={`El banner “${pendingDelete.title}” desaparecerá del carrusel y su imagen se eliminará de R2. Esta acción no se puede deshacer.`}
           confirmLabel="Eliminar banner"
-          onCancel={() => setPendingDelete(null)}
+          confirmingLabel="Eliminando..."
+          isConfirming={isPending}
+          errorMessage={deleteError?.message}
+          errorAction={deleteError?.action}
+          onCancel={() => {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }}
           onConfirm={handleDelete}
         />
       ) : null}

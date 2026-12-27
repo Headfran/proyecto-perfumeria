@@ -26,6 +26,11 @@ import categoriesStyles from "@/components/admin/CategoriesPanel.module.scss";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
+import {
+  describeActionResultFailure,
+  describeClientError,
+  type ClientErrorAction,
+} from "@/lib/client-errors";
 import { cn } from "@/lib/utils";
 import type { ActionResult, Category, Subcategory } from "@/types";
 
@@ -48,17 +53,43 @@ export function CategoriesPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Category | null>(null);
+  const [deleteError, setDeleteError] = useState<{
+    message: string;
+    action?: ClientErrorAction;
+  } | null>(null);
 
   const runAction = (
     action: () => Promise<ActionResult<unknown>>,
     onSuccess?: () => void,
+    onError?: (
+      feedback: { message: string; action?: ClientErrorAction } | null,
+    ) => void,
   ) => {
+    if (isPending) {
+      return;
+    }
+
+    const retry = () => runAction(action, onSuccess, onError);
+
+    onError?.(null);
+
     startTransition(async () => {
       try {
         const result = await action();
 
         if (!result.ok) {
-          notify(result.message, { tone: "error", title: "Categorías" });
+          const notice = describeActionResultFailure(
+            result,
+            "Categorías",
+            retry,
+          );
+
+          onError?.({ message: notice.message, action: notice.action });
+          notify(notice.message, {
+            tone: "error",
+            title: notice.title,
+            action: notice.action,
+          });
           return;
         }
 
@@ -67,9 +98,16 @@ export function CategoriesPanel({
         router.refresh();
       } catch (error) {
         console.error("Error al actualizar las categorías:", error);
-        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+        const feedback = describeClientError(error, retry);
+
+        onError?.({
+          message: feedback.message,
+          action: feedback.action,
+        });
+        notify(feedback.message, {
           tone: "error",
-          title: "Categorías",
+          title: feedback.title,
+          action: feedback.action,
         });
       }
     });
@@ -144,6 +182,7 @@ export function CategoriesPanel({
       return;
     }
 
+    setDeleteError(null);
     setPendingDelete(category);
   };
 
@@ -156,6 +195,7 @@ export function CategoriesPanel({
     runAction(
       () => deleteCategoryAction(target.id),
       () => setPendingDelete(null),
+      setDeleteError,
     );
   };
 
@@ -429,7 +469,14 @@ export function CategoriesPanel({
           title="Eliminar categoría"
           description={`La categoría «${pendingDelete.name}» se eliminará del catálogo. Esta acción no se puede deshacer.`}
           confirmLabel="Eliminar categoría"
-          onCancel={() => setPendingDelete(null)}
+          confirmingLabel="Eliminando..."
+          isConfirming={isPending}
+          errorMessage={deleteError?.message}
+          errorAction={deleteError?.action}
+          onCancel={() => {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }}
           onConfirm={handleConfirmDelete}
         />
       ) : null}

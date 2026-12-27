@@ -1,6 +1,10 @@
 "use server";
 
-import { ActionError, actionFailure } from "@/lib/action-result";
+import {
+  ActionError,
+  actionFailure,
+  sessionExpiredFailure,
+} from "@/lib/action-result";
 import { getSession } from "@/lib/auth";
 import {
   BANNER_WHATSAPP_MESSAGE_MAX_LENGTH,
@@ -9,6 +13,7 @@ import {
 } from "@/lib/banner-actions";
 import { withDb, withTransaction } from "@/lib/db";
 import { revalidateStorefrontAndAdmin } from "@/lib/revalidate";
+import { logServerError } from "@/lib/server-log";
 import {
   deleteImage,
   uploadImage,
@@ -19,8 +24,6 @@ import { isUuid } from "@/lib/validation";
 import type { Client } from "pg";
 import type { ActionResult, BannerAction, BannerInput } from "@/types";
 
-const UNAUTHORIZED_MESSAGE =
-  "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
 
 interface NormalizedBannerInput {
   id?: string;
@@ -307,10 +310,9 @@ async function cleanupUploadedImage(
   try {
     await deleteImage(uploadedImage.imageKey);
   } catch (error) {
-    console.error(
-      "No se pudo limpiar la imagen de banner subida tras el error:",
-      error,
-    );
+    logServerError("banner_image_cleanup_failed", error, {
+      action: "saveBannerAction",
+    });
   }
 }
 
@@ -321,7 +323,7 @@ export async function saveBannerAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   let data: NormalizedBannerInput;
@@ -329,7 +331,11 @@ export async function saveBannerAction(
   try {
     data = normalizeBannerInput(input);
   } catch (error) {
-    return actionFailure(error, "No se pudo guardar el banner.");
+    return actionFailure(
+      error,
+      "No se pudo guardar el banner.",
+      "saveBannerAction.validate",
+    );
   }
 
   if (!data.imageFile && !data.id) {
@@ -351,7 +357,9 @@ export async function saveBannerAction(
         error instanceof Error
           ? error.message
           : "No se pudo subir la imagen del banner.";
-      console.error("No se pudo subir la imagen del banner:", error);
+      logServerError("banner_image_upload_failed", error, {
+        action: "saveBannerAction",
+      });
       return { ok: false, message, fieldErrors: { image: message } };
     }
   }
@@ -454,7 +462,11 @@ export async function saveBannerAction(
     );
   } catch (error) {
     await cleanupUploadedImage(uploadedImage);
-    return actionFailure(error, "No se pudo guardar el banner.");
+    return actionFailure(
+      error,
+      "No se pudo guardar el banner.",
+      "saveBannerAction",
+    );
   }
 
   revalidateStorefrontAndAdmin();
@@ -469,7 +481,9 @@ export async function saveBannerAction(
     try {
       await deleteImage(oldImageKey);
     } catch (error) {
-      console.error("No se pudo eliminar la imagen anterior del banner:", error);
+      logServerError("banner_previous_image_delete_failed", error, {
+        action: "saveBannerAction",
+      });
     }
   }
 
@@ -488,7 +502,7 @@ export async function moveBannerAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(bannerId) || (direction !== -1 && direction !== 1)) {
@@ -545,7 +559,11 @@ export async function moveBannerAction(
         : "El banner ya está en el extremo.",
     };
   } catch (error) {
-    return actionFailure(error, "No se pudo reordenar el banner.");
+    return actionFailure(
+      error,
+      "No se pudo reordenar el banner.",
+      "moveBannerAction",
+    );
   }
 }
 
@@ -557,7 +575,7 @@ export async function setBannerActiveAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(bannerId) || typeof isActive !== "boolean") {
@@ -576,7 +594,11 @@ export async function setBannerActiveAction(
       }
     });
   } catch (error) {
-    return actionFailure(error, "No se pudo actualizar el banner.");
+    return actionFailure(
+      error,
+      "No se pudo actualizar el banner.",
+      "setBannerActiveAction",
+    );
   }
 
   revalidateStorefrontAndAdmin();
@@ -597,7 +619,7 @@ export async function deleteBannerAction(
   const session = await getSession();
 
   if (!session) {
-    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+    return sessionExpiredFailure();
   }
 
   if (!isUuid(bannerId)) {
@@ -620,7 +642,11 @@ export async function deleteBannerAction(
       return result.rows[0].image_key;
     });
   } catch (error) {
-    return actionFailure(error, "No se pudo eliminar el banner.");
+    return actionFailure(
+      error,
+      "No se pudo eliminar el banner.",
+      "deleteBannerAction",
+    );
   }
 
   revalidateStorefrontAndAdmin();
@@ -629,7 +655,9 @@ export async function deleteBannerAction(
     try {
       await deleteImage(imageKey);
     } catch (error) {
-      console.error("No se pudo eliminar la imagen del banner en R2:", error);
+      logServerError("banner_image_delete_failed", error, {
+        action: "deleteBannerAction",
+      });
     }
   }
 

@@ -1,5 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { Client } from "pg";
+import { ActionError } from "@/lib/action-result";
+import { logServerError } from "@/lib/server-log";
 
 /**
  * Capa de conexión a PostgreSQL.
@@ -46,22 +48,46 @@ export async function getConnectionString(): Promise<string> {
 /**
  * Ejecuta una operación con un Client de `pg` conectado y lo cierra siempre.
  * Para transacciones, usa BEGIN / COMMIT / ROLLBACK dentro del callback.
+ *
+ * `actionName` se usa solo para el logging estructurado (por ejemplo
+ * `getStorefrontData` o `GET /api/catalog`).
  */
 export async function withDb<T>(
   callback: (client: Client) => Promise<T>,
+  actionName?: string,
 ): Promise<T> {
+  const action = actionName ?? "withDb";
   const connectionString = await getConnectionString();
   const client = new Client({
     connectionString,
     connectionTimeoutMillis: 10_000,
   });
-
-  await client.connect();
+  let connected = false;
 
   try {
+    await client.connect();
+    connected = true;
     return await callback(client);
+  } catch (error) {
+    if (!(error instanceof ActionError)) {
+      logServerError("database_operation_failed", error, {
+        action,
+        connection: "postgres",
+      });
+    }
+
+    throw error;
   } finally {
-    await client.end();
+    if (connected) {
+      try {
+        await client.end();
+      } catch (error) {
+        logServerError("database_disconnect_failed", error, {
+          action,
+          connection: "postgres",
+        });
+      }
+    }
   }
 }
 
@@ -80,7 +106,9 @@ export async function withTransaction<T>(
     try {
       await client.query("ROLLBACK");
     } catch (rollbackError) {
-      console.error("No se pudo hacer ROLLBACK:", rollbackError);
+      logServerError("database_rollback_failed", rollbackError, {
+        action: "withTransaction",
+      });
     }
 
     throw error;

@@ -3,23 +3,24 @@
 import { MessageCircle } from "lucide-react";
 import styles from "@/components/features/WhatsAppFloatButton.module.scss";
 import { useStore } from "@/context/StoreContext";
-import { buildWhatsAppContactUrl } from "@/lib/whatsapp";
-import { BRAND } from "@/lib/brand";
-
-const GREETING = `Hola ${BRAND.name}, quisiera asesoría para elegir una fragancia.`;
+import {
+  buildWhatsAppContactUrl,
+  DEFAULT_WHATSAPP_MESSAGE,
+} from "@/lib/whatsapp";
 
 /** Botón redondo dorado fijo abajo a la derecha. Usa el número de Ajustes. */
 export function WhatsAppFloatButton() {
   const { settings } = useStore();
-  const base = buildWhatsAppContactUrl(settings.whatsappNumber);
+  const message = settings.whatsappMessage.trim() || DEFAULT_WHATSAPP_MESSAGE;
+  const url = buildWhatsAppContactUrl(settings.whatsappNumber, message);
 
-  if (!base) {
+  if (!url) {
     return null;
   }
 
   return (
     <a
-      href={`${base}?text=${encodeURIComponent(GREETING)}`}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Escribir por WhatsApp"

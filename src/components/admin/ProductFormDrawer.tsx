@@ -14,6 +14,11 @@ import { buttonClasses } from "@/components/ui/buttonStyles";
 import { LuxeDialog } from "@/components/ui/LuxeDialog";
 import { useToast } from "@/components/ui/Toast";
 import {
+  describeActionResultFailure,
+  describeClientError,
+  type ClientErrorAction,
+} from "@/lib/client-errors";
+import {
   formInputClasses,
   formSelectClasses,
   formTextareaClasses,
@@ -115,7 +120,10 @@ export function ProductFormDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<ProductErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{
+    message: string;
+    action?: ClientErrorAction;
+  } | null>(null);
   const initialCategoryId =
     product?.categoryId ?? categories[0]?.id ?? "";
   const initialSubcategoryId =
@@ -296,6 +304,14 @@ export function ProductFormDrawer({
       imageFile,
     };
 
+    const retrySubmit = () => {
+      const formElement = document.getElementById("product-form");
+
+      if (formElement instanceof HTMLFormElement) {
+        formElement.requestSubmit();
+      }
+    };
+
     setIsSubmitting(true);
 
     try {
@@ -308,10 +324,17 @@ export function ProductFormDrawer({
 
         // El diálogo usa la capa superior del navegador: el toast quedaría
         // detrás del backdrop. El error también debe verse dentro del modal.
-        setSubmitError(result.message);
-        notify(result.message, {
+        const notice = describeActionResultFailure(
+          result,
+          "No se pudo guardar el producto",
+          retrySubmit,
+        );
+
+        setSubmitError({ message: notice.message, action: notice.action });
+        notify(notice.message, {
           tone: "error",
-          title: "No se pudo guardar el producto",
+          title: notice.title,
+          action: notice.action,
         });
         return;
       }
@@ -321,12 +344,15 @@ export function ProductFormDrawer({
       onClose();
     } catch (error) {
       console.error("Error al guardar el producto:", error);
-      const message =
-        "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
-      setSubmitError(message);
-      notify(message, {
+      const feedback = describeClientError(error, retrySubmit);
+      setSubmitError({
+        message: feedback.message,
+        action: feedback.action,
+      });
+      notify(feedback.message, {
         tone: "error",
-        title: "No se pudo guardar el producto",
+        title: feedback.title,
+        action: feedback.action,
       });
     } finally {
       setIsSubmitting(false);
@@ -341,6 +367,7 @@ export function ProductFormDrawer({
       onClose={onClose}
     >
       <form
+        id="product-form"
         onSubmit={handleSubmit}
         noValidate
         className={productFormStyles.form}
@@ -700,9 +727,18 @@ export function ProductFormDrawer({
         </div>
 
         {submitError ? (
-          <p role="alert" className={productFormStyles.submitError}>
-            {submitError}
-          </p>
+          <div role="alert" className={productFormStyles.submitError}>
+            <span>{submitError.message}</span>
+            {submitError.action ? (
+              <button
+                type="button"
+                onClick={submitError.action.onClick}
+                className={buttonClasses("outline", "sm")}
+              >
+                {submitError.action.label}
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         <div className={productFormStyles.footer}>

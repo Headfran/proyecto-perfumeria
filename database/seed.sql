@@ -22,12 +22,15 @@ BEGIN;
 -- ----------------------------------------------------------------------------
 -- Configuración base (fila única id = 1)
 -- ----------------------------------------------------------------------------
-INSERT INTO store_settings (id, currency, exchange_rate, whatsapp_number, instagram_url, tiktok_url, facebook_url)
+INSERT INTO store_settings (id, currency, exchange_rate, whatsapp_number, whatsapp_message, whatsapp_product_message, whatsapp_order_message, instagram_url, tiktok_url, facebook_url)
 VALUES (
     1,
     'USD',
     36.50,
     '584121234567',
+    'Hola PARFUMS, quisiera asesoría para elegir una fragancia.',
+    'Hola PARFUMS, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.',
+    'Hola, quiero finalizar esta compra:',
     'https://www.instagram.com/aurum.parfums/',
     'https://www.tiktok.com/@aurum.parfums',
     'https://www.facebook.com/aurum.parfums'

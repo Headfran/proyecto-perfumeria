@@ -7,6 +7,7 @@ import {
   createSessionToken,
   setSessionCookie,
 } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import type { AdminLoginState } from "@/types";
 
 /** Inicio de sesión del dueño. No existe registro público. */
@@ -38,7 +39,7 @@ export async function loginAction(
     const token = await createSessionToken(session);
     await setSessionCookie(token);
   } catch (error) {
-    console.error("No se pudo iniciar sesión:", error);
+    logServerError("login_action_failed", error, { action: "loginAction" });
     return {
       error:
         "No se pudo iniciar sesión en este momento. Inténtalo de nuevo más tarde.",
