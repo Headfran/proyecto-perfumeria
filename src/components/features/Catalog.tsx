@@ -301,13 +301,14 @@ export function Catalog() {
               type="button"
               onClick={() => handlePageChange(filters.page - 1)}
               disabled={filters.page <= 1 || filters.isLoading}
+              aria-label="Página anterior"
               className={cn(
                 buttonClasses("outline", "sm"),
                 catalogStyles.paginationButton,
               )}
             >
               <ChevronLeft aria-hidden="true" size={14} strokeWidth={1.6} />
-              Anterior
+              <span className={catalogStyles.paginationLabel}>Anterior</span>
             </button>
 
             <p aria-live="polite" className={catalogStyles.pageStatus}>
@@ -337,12 +338,13 @@ export function Catalog() {
               disabled={
                 filters.page >= filters.totalPages || filters.isLoading
               }
+              aria-label="Página siguiente"
               className={cn(
                 buttonClasses("outline", "sm"),
                 catalogStyles.paginationButton,
               )}
             >
-              Siguiente
+              <span className={catalogStyles.paginationLabel}>Siguiente</span>
               <ChevronRight aria-hidden="true" size={14} strokeWidth={1.6} />
             </button>
           </nav>

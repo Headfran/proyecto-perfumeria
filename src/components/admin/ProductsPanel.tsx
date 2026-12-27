@@ -558,13 +558,14 @@ export function ProductsPanel({
                 type="button"
                 onClick={() => handlePageChange(pageData.page - 1)}
                 disabled={pageData.page <= 1 || isLoading}
+                aria-label="Página anterior"
                 className={cn(
                   buttonClasses("outline", "sm"),
                   productStyles.paginationButton,
                 )}
               >
                 <ChevronLeft aria-hidden="true" size={14} strokeWidth={1.6} />
-                Anterior
+                <span className={productStyles.paginationLabel}>Anterior</span>
               </button>
 
               <p aria-live="polite" className={productStyles.pageStatus}>
@@ -581,12 +582,13 @@ export function ProductsPanel({
                 disabled={
                   pageData.page >= pageData.totalPages || isLoading
                 }
+                aria-label="Página siguiente"
                 className={cn(
                   buttonClasses("outline", "sm"),
                   productStyles.paginationButton,
                 )}
               >
-                Siguiente
+                <span className={productStyles.paginationLabel}>Siguiente</span>
                 <ChevronRight aria-hidden="true" size={14} strokeWidth={1.6} />
               </button>
             </nav>

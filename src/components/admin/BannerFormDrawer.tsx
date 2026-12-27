@@ -32,6 +32,7 @@ import type {
   BannerSectionTarget,
   BannerSocialNetwork,
   Category,
+  ProductOption,
   StoreSettings,
   Subcategory,
 } from "@/types";
@@ -40,6 +41,7 @@ interface BannerFormDrawerProps {
   banner?: Banner;
   categories: Category[];
   subcategories: Subcategory[];
+  productOptions: ProductOption[];
   settings: StoreSettings;
   onClose: () => void;
 }
@@ -53,6 +55,7 @@ interface BannerFormState {
   categoryId: string;
   /** Slug de la subcategoría o "" para "Todas". */
   subcategory: string;
+  productId: string;
   socialNetwork: BannerSocialNetwork;
   whatsappMessage: string;
   externalUrl: string;
@@ -66,6 +69,7 @@ type BannerField =
   | "sectionTarget"
   | "categoryId"
   | "subcategory"
+  | "productId"
   | "socialNetwork"
   | "whatsappMessage"
   | "externalUrl"
@@ -80,6 +84,7 @@ const FIELD_ORDER: BannerField[] = [
   "sectionTarget",
   "categoryId",
   "subcategory",
+  "productId",
   "socialNetwork",
   "whatsappMessage",
   "externalUrl",
@@ -93,6 +98,7 @@ const FIELD_IDS: Record<BannerField, string> = {
   sectionTarget: "banner-section-target",
   categoryId: "banner-category",
   subcategory: "banner-subcategory",
+  productId: "banner-product",
   socialNetwork: "banner-social-network",
   whatsappMessage: "banner-whatsapp-message",
   externalUrl: "banner-external-url",
@@ -114,6 +120,7 @@ function getInitialForm(banner?: Banner): BannerFormState {
     sectionTarget: "catalog",
     categoryId: "",
     subcategory: "",
+    productId: "",
     socialNetwork: "whatsapp",
     whatsappMessage: "",
     externalUrl: "",
@@ -133,6 +140,9 @@ function getInitialForm(banner?: Banner): BannerFormState {
       form.categoryId = action.categoryId;
       form.subcategory = action.subcategory ?? "";
     }
+  } else if (action.type === "product") {
+    form.actionType = "product";
+    form.productId = action.productId;
   } else if (action.type === "social") {
     form.actionType = "social";
     form.socialNetwork = action.network;
@@ -149,6 +159,7 @@ export function BannerFormDrawer({
   banner,
   categories,
   subcategories,
+  productOptions,
   settings,
   onClose,
 }: BannerFormDrawerProps) {
@@ -184,6 +195,12 @@ export function BannerFormDrawer({
     (subcategory) => subcategory.slug === form.subcategory,
   )
     ? form.subcategory
+    : "";
+
+  const selectedProductId = productOptions.some(
+    (product) => product.id === form.productId,
+  )
+    ? form.productId
     : "";
 
   const socialNotice =
@@ -234,6 +251,7 @@ export function BannerFormDrawer({
       "sectionTarget",
       "categoryId",
       "subcategory",
+      "productId",
       "socialNetwork",
       "whatsappMessage",
       "externalUrl",
@@ -260,6 +278,11 @@ export function BannerFormDrawer({
     clearErrors("action", "sectionTarget", "subcategory");
   };
 
+  const handleProductChange = (value: string) => {
+    setForm((previous) => ({ ...previous, productId: value }));
+    clearErrors("action", "productId");
+  };
+
   const handleSocialNetworkChange = (value: BannerSocialNetwork) => {
     setForm((previous) => ({ ...previous, socialNetwork: value }));
     clearErrors("action", "socialNetwork", "whatsappMessage");
@@ -283,6 +306,8 @@ export function BannerFormDrawer({
   const categoryHint = "Categorías creadas en tu catálogo.";
   const subcategoryHint =
     "Opcional. Si eliges «Todas», se muestran todas las de la categoría.";
+  const productHint =
+    "El botón abrirá la ficha pública del producto seleccionado.";
   const socialNetworkHint = "Se abrirá en una pestaña nueva.";
   const whatsappMessageHint = `Opcional. Si lo dejas vacío se abre el chat sin mensaje. Máximo ${BANNER_WHATSAPP_MESSAGE_MAX_LENGTH} caracteres.`;
   const externalUrlHint =
@@ -342,6 +367,17 @@ export function BannerFormDrawer({
         action = { type: "section", section: "footer" };
       } else {
         action = { type: "section", section: "catalog" };
+      }
+    } else if (form.actionType === "product") {
+      const productId = form.productId;
+
+      if (!productId) {
+        nextErrors.productId = "Elige una fragancia.";
+      } else if (!productOptions.some((product) => product.id === productId)) {
+        nextErrors.productId =
+          "La fragancia ya no está disponible. Elige otra.";
+      } else {
+        action = { type: "product", productId };
       }
     } else if (form.actionType === "social") {
       if (form.socialNetwork === "whatsapp") {
@@ -569,6 +605,7 @@ export function BannerFormDrawer({
                 <option value="section">
                   Llevar a una sección de la página
                 </option>
+                <option value="product">Ir a un producto específico</option>
                 <option value="social">
                   Abrir una red social o WhatsApp
                 </option>
@@ -688,6 +725,41 @@ export function BannerFormDrawer({
                   </>
                 ) : null}
               </>
+            ) : null}
+
+            {form.actionType === "product" ? (
+              <FormField
+                id="banner-product"
+                label="Producto"
+                required
+                error={errors.productId}
+                hint={productHint}
+                className={bannerFormStyles.fullWidth}
+              >
+                <select
+                  id="banner-product"
+                  value={selectedProductId}
+                  onChange={(event) =>
+                    handleProductChange(event.target.value)
+                  }
+                  required
+                  aria-invalid={Boolean(errors.productId)}
+                  aria-describedby={getFieldDescriptionId(
+                    "banner-product",
+                    errors.productId,
+                    productHint,
+                  )}
+                  className={formSelectClasses(Boolean(errors.productId))}
+                >
+                  <option value="">Selecciona una fragancia</option>
+                  {productOptions.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} · {product.category}
+                      {product.isAvailable ? "" : " (agotado)"}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
             ) : null}
 
             {form.actionType === "social" ? (

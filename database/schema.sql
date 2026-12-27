@@ -223,7 +223,7 @@ CREATE TABLE banners (
     subtitle     TEXT NOT NULL DEFAULT '',
     button_text  TEXT NOT NULL DEFAULT '',
     link         TEXT NOT NULL DEFAULT '',
-    -- Acción estructurada del botón: section | social | external.
+    -- Acción estructurada del botón: section | product | social | external.
     -- cta_action_meta guarda el destino según la familia (ver comentarios abajo).
     cta_action_type TEXT NOT NULL DEFAULT 'section',
     cta_action_meta JSONB NOT NULL DEFAULT '{"section":"catalog"}'::jsonb,
@@ -248,7 +248,7 @@ CREATE TABLE banners (
     CONSTRAINT banners_link_safe
         CHECK (link = '' OR link ~* '^(#|/|https?://)'),
     CONSTRAINT banners_cta_action_type_valid
-        CHECK (cta_action_type IN ('section', 'social', 'external')),
+        CHECK (cta_action_type IN ('section', 'product', 'social', 'external')),
     CONSTRAINT banners_cta_action_meta_object
         CHECK (jsonb_typeof(cta_action_meta) = 'object'),
     -- Cada familia exige la forma mínima de su destino. La aplicación valida
@@ -275,6 +275,11 @@ CREATE TABLE banners (
                 )
             )
             OR (
+                cta_action_type = 'product'
+                AND cta_action_meta->>'productId'
+                    ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            )
+            OR (
                 cta_action_type = 'social'
                 AND cta_action_meta->>'network'
                     IN ('whatsapp', 'instagram', 'facebook')
@@ -294,9 +299,9 @@ CREATE TABLE banners (
 COMMENT ON TABLE banners IS 'Banners del carrusel principal de la tienda.';
 COMMENT ON COLUMN banners.sort_order IS 'Orden ascendente dentro del carrusel.';
 COMMENT ON COLUMN banners.image_key IS 'Clave del objeto en Cloudflare R2 para borrarlo o reemplazarlo; NULL si no está en R2.';
-COMMENT ON COLUMN banners.cta_action_type IS 'Familia de la acción del botón: section (sección de la página), social (red social/WhatsApp) o external (URL externa).';
-COMMENT ON COLUMN banners.cta_action_meta IS 'Destino estructurado según cta_action_type. section: {"section":"catalog"|"catalog_filtered"|"footer",...}; social: {"network":"whatsapp"|"instagram"|"facebook","message"?}; external: {"url":"https://..."}.';
-COMMENT ON COLUMN banners.link IS 'Enlace heredado sincronizado con la acción (#catalogo, #footer o URL http(s)); se conserva por compatibilidad.';
+COMMENT ON COLUMN banners.cta_action_type IS 'Familia de la acción del botón: section (sección de la página), product (ficha de producto), social (red social/WhatsApp) o external (URL externa).';
+COMMENT ON COLUMN banners.cta_action_meta IS 'Destino estructurado según cta_action_type. section: {"section":"catalog"|"catalog_filtered"|"footer",...}; product: {"productId":"<uuid>"}; social: {"network":"whatsapp"|"instagram"|"facebook","message"?}; external: {"url":"https://..."}.';
+COMMENT ON COLUMN banners.link IS 'Enlace heredado sincronizado con la acción (#catalogo, #footer, /producto/<slug>/ o URL http(s)); se conserva por compatibilidad.';
 
 -- ----------------------------------------------------------------------------
 -- store_settings · configuración de la tienda (fila única, id = 1)

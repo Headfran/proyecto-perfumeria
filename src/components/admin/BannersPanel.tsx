@@ -29,6 +29,7 @@ import type {
   ActionResult,
   Banner,
   Category,
+  ProductOption,
   StoreSettings,
   Subcategory,
 } from "@/types";
@@ -41,6 +42,7 @@ interface BannersPanelProps {
   banners: Banner[];
   categories: Category[];
   subcategories: Subcategory[];
+  productOptions: ProductOption[];
   settings: StoreSettings;
 }
 
@@ -48,6 +50,7 @@ export function BannersPanel({
   banners,
   categories,
   subcategories,
+  productOptions,
   settings,
 }: BannersPanelProps) {
   const router = useRouter();
@@ -323,6 +326,7 @@ export function BannersPanel({
                           settings,
                           categories,
                           subcategories,
+                          productOptions,
                         )}
                       </span>
                     </span>
@@ -340,6 +344,7 @@ export function BannersPanel({
           banner={editor.mode === "edit" ? editor.banner : undefined}
           categories={categories}
           subcategories={subcategories}
+          productOptions={productOptions}
           settings={settings}
           onClose={() => setEditor(null)}
         />

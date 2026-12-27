@@ -117,8 +117,9 @@ export function HeroCarousel() {
     });
   };
 
-  // Las secciones se resuelven en cliente (scroll + filtros); las redes y los
-  // enlaces externos siguen su href seguro y se abren en otra pestaña.
+  // Las secciones se resuelven en cliente (scroll + filtros); los productos,
+  // las redes y los enlaces externos usan su href real. Los productos navegan
+  // a su ficha `/producto/<slug>/` sin interceptar el clic.
   const handleBannerCtaClick = (
     event: ReactMouseEvent<HTMLAnchorElement>,
     resolved: ResolvedBannerAction,
@@ -134,6 +135,9 @@ export function HeroCarousel() {
     } else if (resolved.kind === "footer") {
       event.preventDefault();
       scrollToSection("footer");
+    } else if (resolved.kind === "product") {
+      // La ficha individual es una ruta SSR real; se deja navegar al href.
+      return;
     }
   };
 

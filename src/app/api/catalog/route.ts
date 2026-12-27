@@ -1,10 +1,13 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
 import { withDb } from "@/lib/db";
 import {
   PUBLIC_CATALOG_PAGE_SIZE,
   loadCatalogPage,
 } from "@/lib/product-queries";
+import { isUuid } from "@/lib/validation";
 import {
+  CATALOG_ALL_FILTER,
   CATALOG_SORT_OPTIONS,
   type CatalogQuery,
   type CatalogSort,
@@ -13,6 +16,9 @@ import {
 
 const MAX_CATALOG_PAGE_SIZE = 24;
 const MAX_CATALOG_PAGE = 1_000_000;
+const DEFAULT_CATALOG_SORT: CatalogSort = "destacados";
+const CANONICAL_CATALOG_PATH = "/api/catalog/";
+const SUBCATEGORY_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const PUBLIC_CACHE_HEADERS = {
   "Cache-Control":
@@ -24,6 +30,77 @@ const ERROR_CACHE_HEADERS = {
   "Cache-Control": "no-store",
   "CDN-Cache-Control": "no-store",
 } as const;
+
+type CatalogCacheStatus = "HIT" | "MISS" | "BYPASS";
+
+interface EdgeCache {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+
+interface EdgeCacheEnvironment {
+  cache: EdgeCache;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+function getEdgeCacheEnvironment(): EdgeCacheEnvironment | null {
+  const edgeCaches = (
+    globalThis as typeof globalThis & {
+      caches?: { default?: EdgeCache };
+    }
+  ).caches;
+  const cache = edgeCaches?.default;
+
+  if (
+    !cache ||
+    typeof cache.match !== "function" ||
+    typeof cache.put !== "function"
+  ) {
+    return null;
+  }
+
+  try {
+    const { ctx } = getCloudflareContext();
+
+    if (typeof ctx.waitUntil !== "function") {
+      return null;
+    }
+
+    return {
+      cache,
+      waitUntil: (promise) => ctx.waitUntil(promise),
+    };
+  } catch {
+    // En next dev o fuera de Workers no hay ExecutionContext de Cloudflare.
+    return null;
+  }
+}
+
+function createResponseHeaders(cacheStatus: CatalogCacheStatus): Headers {
+  const headers = new Headers(PUBLIC_CACHE_HEADERS);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  headers.set("X-Catalog-Cache", cacheStatus);
+  return headers;
+}
+
+function createCatalogResponse(
+  body: string,
+  cacheStatus: CatalogCacheStatus,
+): Response {
+  return new Response(body, {
+    status: 200,
+    headers: createResponseHeaders(cacheStatus),
+  });
+}
+
+function createCatalogCacheResponse(body: string): Response {
+  const headers = createResponseHeaders("MISS");
+  headers.delete("Vary");
+  return new Response(body, {
+    status: 200,
+    headers,
+  });
+}
 
 function normalizeText(value: string | null): string {
   return (value ?? "").trim().toLowerCase();
@@ -74,8 +151,12 @@ function readCatalogQuery(request: Request): CatalogQuery {
   );
 
   return {
-    categoryId: category && category !== "all" ? category : null,
-    subcategory: subcategory || null,
+    categoryId:
+      category && category !== "all" && isUuid(category) ? category : null,
+    subcategory:
+      subcategory && SUBCATEGORY_SLUG_PATTERN.test(subcategory)
+        ? subcategory
+        : null,
     search,
     sort: normalizeSort(searchParams.get("sort")),
     page: parseBoundedInteger(
@@ -91,6 +172,39 @@ function readCatalogQuery(request: Request): CatalogQuery {
   };
 }
 
+/**
+ * URL canónica usada como clave de la Cache API. Incluye los parámetros
+ * efectivos ya normalizados y ordenados alfabéticamente, sin cookies ni
+ * cabeceras de la petición original.
+ */
+function buildCanonicalCatalogUrl(
+  request: Request,
+  query: CatalogQuery,
+): string {
+  const url = new URL(request.url);
+  url.pathname = CANONICAL_CATALOG_PATH;
+  url.hash = "";
+
+  const params = new URLSearchParams();
+  params.set("category", query.categoryId ?? CATALOG_ALL_FILTER);
+  params.set("page", String(query.page ?? 1));
+  params.set("pageSize", String(query.pageSize ?? PUBLIC_CATALOG_PAGE_SIZE));
+  params.set("sort", query.sort ?? DEFAULT_CATALOG_SORT);
+
+  if (query.search) {
+    params.set("search", query.search);
+  }
+
+  if (query.subcategory) {
+    params.set("subcategory", query.subcategory);
+  }
+
+  params.sort();
+  url.search = params.toString();
+
+  return url.toString();
+}
+
 function stripImageKeys(products: Product[]): Product[] {
   return products.map((product) => ({ ...product, imageKey: null }));
 }
@@ -98,21 +212,65 @@ function stripImageKeys(products: Product[]): Product[] {
 export async function GET(request: Request) {
   try {
     const query = readCatalogQuery(request);
-    const page = await withDb((client) => loadCatalogPage(client, query));
+    const canonicalUrl = buildCanonicalCatalogUrl(request, query);
+    const edgeEnvironment = getEdgeCacheEnvironment();
+    const cacheKey = edgeEnvironment
+      ? new Request(canonicalUrl, { method: "GET" })
+      : null;
 
-    return NextResponse.json(
-      {
-        items: stripImageKeys(page.products),
-        total: page.total,
-        page: page.page,
-        pageSize: page.pageSize,
-        totalPages: page.totalPages,
-        totalCatalog: page.totalCatalog,
-        categoryCounts: page.categoryCounts,
-        subcategoryCounts: page.subcategoryCounts,
-      },
-      { headers: PUBLIC_CACHE_HEADERS },
-    );
+    if (edgeEnvironment && cacheKey) {
+      try {
+        const cachedResponse = await edgeEnvironment.cache.match(cacheKey);
+
+        if (cachedResponse) {
+          return new Response(cachedResponse.body, {
+            status: cachedResponse.status,
+            statusText: cachedResponse.statusText,
+            headers: createResponseHeaders("HIT"),
+          });
+        }
+      } catch (error) {
+        console.error("No se pudo consultar la caché del catálogo:", error);
+      }
+    }
+
+    const page = await withDb((client) => loadCatalogPage(client, query));
+    const body = JSON.stringify({
+      items: stripImageKeys(page.products),
+      total: page.total,
+      page: page.page,
+      pageSize: page.pageSize,
+      totalPages: page.totalPages,
+      totalCatalog: page.totalCatalog,
+      categoryCounts: page.categoryCounts,
+      subcategoryCounts: page.subcategoryCounts,
+    });
+
+    if (edgeEnvironment && cacheKey) {
+      const response = createCatalogResponse(body, "MISS");
+
+      try {
+        edgeEnvironment.waitUntil(
+          edgeEnvironment.cache
+            .put(cacheKey, createCatalogCacheResponse(body))
+            .catch((error) => {
+              console.error(
+                "No se pudo guardar la página del catálogo en caché:",
+                error,
+              );
+            }),
+        );
+      } catch (error) {
+        console.error(
+          "No se pudo programar el guardado en caché del catálogo:",
+          error,
+        );
+      }
+
+      return response;
+    }
+
+    return createCatalogResponse(body, "BYPASS");
   } catch (error) {
     console.error("No se pudo cargar la página del catálogo:", error);
 

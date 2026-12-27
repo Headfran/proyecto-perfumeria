@@ -88,7 +88,7 @@ export interface Product {
   imageKey: string | null;
 }
 
-export type BannerActionType = "section" | "social" | "external";
+export type BannerActionType = "section" | "product" | "social" | "external";
 
 export type BannerSectionTarget = "catalog" | "catalog_filtered" | "footer";
 
@@ -107,9 +107,19 @@ export type BannerAction =
       /** Slug de la subcategoría o null para "Todas". */
       subcategory: string | null;
     }
+  | { type: "product"; productId: string }
   | { type: "social"; network: "whatsapp"; message: string }
   | { type: "social"; network: "instagram" | "facebook" }
   | { type: "external"; url: string };
+
+/** Opción ligera de producto para selectores del panel. */
+export interface ProductOption {
+  id: string;
+  name: string;
+  brand: string;
+  category: string;
+  isAvailable: boolean;
+}
 
 export interface Banner {
   id: string;
@@ -221,6 +231,15 @@ export interface AdminDashboardData {
   banners: Banner[];
   settings: StoreSettings;
   productsPage: AdminProductsPage;
+  /** Todos los productos (id, nombre, categoría) para selectores de banners. */
+  productOptions: ProductOption[];
+}
+
+/** Ficha pública de una fragancia: producto, similares y configuración de tienda. */
+export interface ProductPageData {
+  product: Product;
+  similarProducts: Product[];
+  settings: StoreSettings;
 }
 
 /** Entrada de la Server Action de productos (validada en servidor). */

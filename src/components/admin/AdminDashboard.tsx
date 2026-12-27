@@ -45,6 +45,7 @@ interface AdminDashboardProps {
 export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
   const {
     productsPage,
+    productOptions,
     banners,
     categories,
     subcategories,
@@ -276,6 +277,7 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
                     banners={banners}
                     categories={categories}
                     subcategories={subcategories}
+                    productOptions={productOptions}
                     settings={settings}
                   />
                 ) : null}

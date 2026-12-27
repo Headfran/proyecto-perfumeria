@@ -12,6 +12,7 @@ import {
   type CatalogSort,
   type Product,
   type ProductNotes,
+  type ProductOption,
 } from "@/types";
 
 /**
@@ -29,6 +30,7 @@ const ADMIN_MAX_PAGE_SIZE = 60;
 const MAX_SEARCH_TOKENS = 12;
 
 const SUBCATEGORY_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const PRODUCT_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 interface ProductRow {
   id: string;
@@ -53,6 +55,16 @@ interface NoteRow {
   product_id: string;
   layer: "top" | "heart" | "base";
   note: string;
+}
+
+export interface ProductWithSimilarProducts {
+  product: Product;
+  similarProducts: Product[];
+}
+
+export interface ProductSitemapEntry {
+  slug: string;
+  updatedAt: Date;
 }
 
 const EMPTY_NOTES: ProductNotes = { top: [], heart: [], base: [] };
@@ -376,6 +388,32 @@ export async function loadCatalogPage(
   };
 }
 
+/** Productos ligeros para selectores del panel (banners, por ejemplo). */
+export async function loadProductOptions(
+  client: Client,
+): Promise<ProductOption[]> {
+  const result = await client.query<{
+    id: string;
+    name: string;
+    brand: string;
+    category_name: string;
+    is_available: boolean;
+  }>(
+    `SELECT p.id, p.name, p.brand, c.name AS category_name, p.is_available
+     FROM products p
+     JOIN categories c ON c.id = p.category_id
+     ORDER BY p.is_available DESC, c.sort_order ASC, p.name ASC, p.id ASC`,
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    brand: row.brand,
+    category: row.category_name,
+    isAvailable: row.is_available,
+  }));
+}
+
 /** Página del panel con búsqueda (incluye descripción y notas) y `imageKey`. */
 export async function loadAdminProductsPage(
   client: Client,
@@ -455,6 +493,63 @@ export async function loadProductsByIds(
   );
 
   return mapProducts(result.rows, notesByProduct);
+}
+
+/**
+ * Ficha pública por slug. `products.slug` ya es único y se genera al guardar
+ * desde el panel, así que no hace falta migración ni un slug derivado.
+ */
+export async function loadProductBySlug(
+  client: Client,
+  slug: string,
+): Promise<ProductWithSimilarProducts | null> {
+  const normalizedSlug = slug.trim().toLowerCase();
+
+  if (!PRODUCT_SLUG_PATTERN.test(normalizedSlug)) {
+    return null;
+  }
+
+  const result = await client.query<ProductRow>(
+    `${PRODUCT_SELECT}
+     ${PRODUCT_FROM}
+     WHERE p.slug = $1
+     LIMIT 1`,
+    [normalizedSlug],
+  );
+  const row = result.rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  const notesByProduct = await loadNotes(client, [row.id]);
+  const [product] = mapProducts([row], notesByProduct);
+
+  if (!product) {
+    return null;
+  }
+
+  return {
+    product,
+    similarProducts: await loadSimilarProducts(client, product.id),
+  };
+}
+
+/** URLs de productos disponibles para el sitemap, con su última modificación. */
+export async function loadProductSitemapEntries(
+  client: Client,
+): Promise<ProductSitemapEntry[]> {
+  const result = await client.query<{ slug: string; updated_at: Date }>(
+    `SELECT slug, updated_at
+     FROM products
+     WHERE is_available = TRUE
+     ORDER BY updated_at DESC, slug ASC`,
+  );
+
+  return result.rows.map((row) => ({
+    slug: row.slug,
+    updatedAt: row.updated_at,
+  }));
 }
 
 /** Fragancias similares calculadas en base de datos, sin cargar el catálogo. */

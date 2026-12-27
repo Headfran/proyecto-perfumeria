@@ -8,6 +8,8 @@ import {
   PUBLIC_CATALOG_PAGE_SIZE,
   loadAdminProductsPage,
   loadCatalogPage,
+  loadProductBySlug,
+  loadProductOptions,
   loadProductsByIds,
   loadSimilarProducts,
 } from "@/lib/product-queries";
@@ -19,6 +21,7 @@ import type {
   CatalogQuery,
   Category,
   Product,
+  ProductPageData,
   StoreSettings,
   StorefrontData,
   Subcategory,
@@ -202,6 +205,27 @@ export async function getStorefrontData(): Promise<StorefrontData> {
 }
 
 /**
+ * Ficha pública de una fragancia: producto, similares y configuración de la
+ * tienda, resueltos en una sola conexión. La usan la página y su metadata.
+ */
+export async function getProductPageData(
+  slug: string,
+): Promise<ProductPageData | null> {
+  return withDb(async (client) => {
+    const result = await loadProductBySlug(client, slug);
+
+    if (!result) {
+      return null;
+    }
+
+    return {
+      ...result,
+      settings: await loadSettings(client),
+    };
+  });
+}
+
+/**
  * Página del catálogo público con filtros, búsqueda, orden y totales. Se usa
  * desde el cliente para paginar sin volver a cargar todos los productos.
  */
@@ -258,9 +282,17 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       pageSize: ADMIN_PRODUCTS_PAGE_SIZE,
       search: "",
     });
+    const productOptions = await loadProductOptions(client);
     const banners = await loadBanners(client, false);
     const settings = await loadSettings(client);
 
-    return { categories, subcategories, banners, settings, productsPage };
+    return {
+      categories,
+      subcategories,
+      banners,
+      settings,
+      productsPage,
+      productOptions,
+    };
   });
 }

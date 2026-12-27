@@ -34,6 +34,7 @@
 	"vars": {
 		"R2_ACCOUNT_ID": "4463ea69a2c59308768ad086e8a0a63e",
 		"R2_BUCKET_NAME": "perfume-media",
-		"R2_PUBLIC_URL": "https://cdn.aaparfums.com"
+		"R2_PUBLIC_URL": "https://cdn.aaparfums.com",
+		"NEXT_PUBLIC_SITE_URL": "https://aaparfums.com"
 	}
 }

@@ -1,9 +1,12 @@
+import { productPath } from "@/lib/product-url";
+import { isUuid } from "@/lib/validation";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "@/lib/whatsapp";
 import type {
   Banner,
   BannerAction,
   BannerSocialNetwork,
   Category,
+  ProductOption,
   StoreSettings,
   Subcategory,
 } from "@/types";
@@ -24,8 +27,15 @@ export type ResolvedBannerAction =
       subcategory: string | null;
     }
   | { kind: "footer" }
+  | { kind: "product"; href: string }
   | { kind: "external"; href: string }
   | { kind: "social"; network: BannerSocialNetwork; href: string };
+
+const PRODUCT_HREF_PATTERN = /^\/producto\/[a-z0-9]+(-[a-z0-9]+)*\/$/;
+
+function isProductHref(value: string): boolean {
+  return PRODUCT_HREF_PATTERN.test(value);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -141,6 +151,15 @@ export function parseStoredBannerAction(
     }
   }
 
+  if (type === "product" && isRecord(meta)) {
+    const productId =
+      typeof meta.productId === "string" ? meta.productId.trim() : "";
+
+    if (isUuid(productId)) {
+      return { type: "product", productId };
+    }
+  }
+
   return legacyActionFromLink(legacyLink);
 }
 
@@ -203,6 +222,12 @@ export function resolveBannerAction(
 ): ResolvedBannerAction {
   const { action } = banner;
 
+  if (action.type === "product") {
+    return isProductHref(banner.link)
+      ? { kind: "product", href: banner.link }
+      : { kind: "catalog" };
+  }
+
   if (action.type === "section") {
     if (action.section === "footer") {
       return { kind: "footer" };
@@ -246,6 +271,7 @@ export function getBannerActionHref(resolved: ResolvedBannerAction): string {
       return "#catalogo";
     case "footer":
       return "#footer";
+    case "product":
     case "external":
     case "social":
       return resolved.href;
@@ -253,13 +279,19 @@ export function getBannerActionHref(resolved: ResolvedBannerAction): string {
 }
 
 /**
- * Enlace heredado que se guarda en banners.link: ancla para secciones y URL
- * real (WhatsApp/red social/externa) cuando existe un destino navegable.
+ * Enlace heredado que se guarda en banners.link: ancla para secciones,
+ * `/producto/<slug>/` para productos y URL real (WhatsApp/red social/externa)
+ * cuando existe un destino navegable.
  */
 export function buildBannerLink(
   action: BannerAction,
   settings: BannerSocialSettings,
+  productSlug?: string | null,
 ): string {
+  if (action.type === "product") {
+    return productSlug ? productPath(productSlug) : "";
+  }
+
   return getBannerActionHref(
     resolveBannerAction({ action, link: "" }, settings),
   );
@@ -271,8 +303,15 @@ export function describeBannerAction(
   settings: BannerSocialSettings,
   categories: Pick<Category, "id" | "name">[],
   subcategories: Pick<Subcategory, "categoryId" | "slug" | "name">[],
+  products: Pick<ProductOption, "id" | "name">[],
 ): string {
   const { action } = banner;
+
+  if (action.type === "product") {
+    const product = products.find((item) => item.id === action.productId);
+
+    return `Producto: ${product?.name ?? "producto no disponible"}`;
+  }
 
   if (action.type === "section") {
     if (action.section === "footer") {

@@ -2,7 +2,14 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Cinzel, Cormorant_Garamond, Montserrat } from "next/font/google";
 import "@/styles/globals.scss";
-import { BRAND } from "@/lib/brand";
+import {
+  SITE_DESCRIPTION,
+  SITE_IMAGE,
+  SITE_IMAGE_ALT,
+  SITE_NAME,
+  SITE_TITLE,
+  SITE_URL,
+} from "@/lib/seo";
 import { ToastProvider } from "@/components/ui/Toast";
 
 const cormorant = Cormorant_Garamond({
@@ -27,18 +34,14 @@ const montserrat = Montserrat({
   display: "swap",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://parfums.example";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  applicationName: BRAND.name,
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
-    default: `${BRAND.name} - ${BRAND.tagline}`,
-    template: `%s | ${BRAND.name}`,
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "Perfumería de alta gama: fragancias de autor, clásicos atemporales y orientales profundos. Atención personalizada y pedidos por WhatsApp.",
+  description: SITE_DESCRIPTION,
   keywords: [
     "perfumería de lujo",
     "perfumes",
@@ -47,28 +50,31 @@ export const metadata: Metadata = {
     "oud",
     "perfumes de nicho",
   ],
+  // Canónico de la home. Cualquier ruta pública futura (por ejemplo
+  // /producto/[slug]) debe declarar su propio canonical para no heredar "/".
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     type: "website",
     locale: "es_VE",
-    siteName: BRAND.name,
-    title: `${BRAND.name} - ${BRAND.tagline}`,
-    description:
-      "Descubre una selección editorial de fragancias de alta perfumería. Finaliza tu pedido por WhatsApp.",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/images/banners/banner-gold.jpg",
+        url: SITE_IMAGE,
         width: 2000,
         height: 1125,
-        alt: `Fragancia de ${BRAND.name} sobre seda dorada`,
+        alt: SITE_IMAGE_ALT,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${BRAND.name} - ${BRAND.tagline}`,
-    description:
-      "Descubre una selección editorial de fragancias de alta perfumería.",
-    images: ["/images/banners/banner-gold.jpg"],
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [SITE_IMAGE],
   },
   robots: {
     index: true,

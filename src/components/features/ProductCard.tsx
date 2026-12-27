@@ -1,12 +1,14 @@
 "use client";
 
 import type { MouseEvent as ReactMouseEvent } from "react";
+import Link from "next/link";
 import { ChevronRight, ShoppingBag } from "lucide-react";
 import cardStyles from "@/components/features/ProductCard.module.scss";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/context/StoreContext";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
+import { productPath } from "@/lib/product-url";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
 
@@ -126,10 +128,14 @@ export function ProductCard({ product, onOpenDetails }: ProductCardProps) {
             <p className={cardStyles.bsPrice}>{bsPrice}</p>
           </div>
 
-          <span aria-hidden="true" className={cardStyles.details}>
-            Ver detalle
-            <ChevronRight size={14} strokeWidth={1.6} />
-          </span>
+          <Link
+            href={productPath(product.slug)}
+            aria-label={`Ver la ficha de ${product.brand} ${product.name}`}
+            className={cardStyles.details}
+          >
+            Ver ficha
+            <ChevronRight aria-hidden="true" size={14} strokeWidth={1.6} />
+          </Link>
         </div>
       </div>
     </article>

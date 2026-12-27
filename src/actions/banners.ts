@@ -111,6 +111,27 @@ function normalizeBannerAction(input: unknown): BannerAction {
     return { type: "social", network: raw.network };
   }
 
+  if (raw.type === "product") {
+    const productId =
+      typeof raw.productId === "string" ? raw.productId.trim() : "";
+
+    if (!productId) {
+      throw new ActionError(
+        "Elige la fragancia que debe abrir el botón.",
+        "productId",
+      );
+    }
+
+    if (!isUuid(productId)) {
+      throw new ActionError(
+        "La fragancia elegida no es válida.",
+        "productId",
+      );
+    }
+
+    return { type: "product", productId };
+  }
+
   if (raw.type === "external") {
     const rawUrl = typeof raw.url === "string" ? raw.url.trim() : "";
 
@@ -199,16 +220,43 @@ async function loadBannerLegacySettings(
   };
 }
 
-/** Comprueba en la BD que la categoría/subcategoría del filtro existan. */
+/**
+ * Comprueba en la BD que la categoría/subcategoría o el producto referenciados
+ * existan. Devuelve el slug del producto cuando la acción es `product`.
+ */
 async function validateBannerActionReferences(
   client: Client,
   action: BannerAction,
-): Promise<void> {
+): Promise<string | null> {
+  if (action.type === "product") {
+    if (!isUuid(action.productId)) {
+      throw new ActionError(
+        "La fragancia elegida ya no está disponible. Elige otra.",
+        "productId",
+      );
+    }
+
+    const product = await client.query<{ slug: string }>(
+      "SELECT slug FROM products WHERE id = $1",
+      [action.productId],
+    );
+    const row = product.rows[0];
+
+    if (!row) {
+      throw new ActionError(
+        "La fragancia elegida ya no está disponible. Elige otra.",
+        "productId",
+      );
+    }
+
+    return row.slug;
+  }
+
   if (
     action.type !== "section" ||
     action.section !== "catalog_filtered"
   ) {
-    return;
+    return null;
   }
 
   if (!isUuid(action.categoryId)) {
@@ -245,6 +293,8 @@ async function validateBannerActionReferences(
       );
     }
   }
+
+  return null;
 }
 
 async function cleanupUploadedImage(
@@ -314,9 +364,16 @@ export async function saveBannerAction(
     bannerId = await withDb(async (client) =>
       withTransaction(client, async (transaction) => {
         if (data.id) {
-          await validateBannerActionReferences(transaction, data.action);
+          const productSlug = await validateBannerActionReferences(
+            transaction,
+            data.action,
+          );
           const settings = await loadBannerLegacySettings(transaction);
-          const link = buildBannerLink(data.action, settings);
+          const link = buildBannerLink(
+            data.action,
+            settings,
+            productSlug,
+          );
           const actionMeta = JSON.stringify(data.action);
           const existing = await transaction.query<{
             id: string;
@@ -359,9 +416,16 @@ export async function saveBannerAction(
           return data.id;
         }
 
-        await validateBannerActionReferences(transaction, data.action);
+        const productSlug = await validateBannerActionReferences(
+          transaction,
+          data.action,
+        );
         const settings = await loadBannerLegacySettings(transaction);
-        const link = buildBannerLink(data.action, settings);
+        const link = buildBannerLink(
+          data.action,
+          settings,
+          productSlug,
+        );
         const orderResult = await transaction.query<{ next_order: number }>(
           "SELECT COALESCE(MAX(sort_order), 0)::int + 10 AS next_order FROM banners",
         );

@@ -64,6 +64,14 @@ psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/005_update
 
 La migración `005_update_cdn_urls.sql` es idempotente: sustituye el host antiguo `*.r2.dev` por `https://cdn.aaparfums.com` y no toca `image_key`, las URLs externas ni las filas ya migradas. Las fotos nuevas se suben con el valor de `R2_PUBLIC_URL`; no hay dominios antiguos escritos en el código.
 
+Para habilitar la acción **“Ir a un producto específico”** en los banners, aplica la migración aditiva e idempotente `006_banner_product_action.sql`. Requiere la `004_banner_actions.sql` y debe ejecutarse con el usuario dueño de `banners` (por ejemplo `postgres`):
+
+```bash
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/006_banner_product_action.sql
+```
+
+La `006_banner_product_action.sql` amplía las restricciones `CHECK` de `cta_action_type` y `cta_action_meta` para aceptar `{"productId":"<uuid>"}`. El enlace `/producto/<slug>/` se sincroniza desde la aplicación al guardar el banner.
+
 ### 3. Variables de entorno
 
 Copia `.env.example` a `.env.local` y rellena los valores:
@@ -153,6 +161,7 @@ database/
 ├── migrations/003_unisex_subcategory.sql
 ├── migrations/004_banner_actions.sql
 ├── migrations/005_update_cdn_urls.sql
+├── migrations/006_banner_product_action.sql
 └── seed.sql                  # 4 categorías, 12 subcategorías, 8 productos, 72 notas, 3 banners y settings
 ```
 
@@ -259,7 +268,7 @@ El esquema, las migraciones y las consultas se validaron contra PostgreSQL embeb
    pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
    ```
 
-5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql` y `005_update_cdn_urls.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
+5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql`, `005_update_cdn_urls.sql` y `006_banner_product_action.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
 
 6. Construye y despliega:
 
