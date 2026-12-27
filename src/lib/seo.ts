@@ -26,7 +26,7 @@ function resolveSiteUrl(raw: string | undefined): string {
 }
 
 export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
-export const SITE_NAME = "A&A Parfums";
+export const SITE_NAME = "AA Parfums";
 export const SITE_TITLE = `${SITE_NAME} - Perfumería de alta gama`;
 export const SITE_DESCRIPTION =
   "Perfumería de alta gama: fragancias de autor, clásicos atemporales y orientales profundos. Atención personalizada y pedidos por WhatsApp.";
