@@ -80,6 +80,14 @@ psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/007_whatsa
 
 La `007_whatsapp_messages.sql` añade `store_settings.whatsapp_message`, `whatsapp_product_message` y `whatsapp_order_message`. Se puede re-ejecutar sin perder los mensajes ya personalizados.
 
+Para mostrar **AA PARFUMS** en los mensajes automáticos de WhatsApp (sin cambiar el wordmark visual), aplica la migración aditiva e idempotente `008_whatsapp_aa_parfums.sql`:
+
+```bash
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/008_whatsapp_aa_parfums.sql
+```
+
+La `008_whatsapp_aa_parfums.sql` actualiza los valores por defecto y solo reemplaza las filas que aún conservan exactamente los mensajes antiguos `"Hola PARFUMS..."`; los mensajes personalizados no se modifican.
+
 ### 3. Variables de entorno
 
 Copia `.env.example` a `.env.local` y rellena los valores:
@@ -176,6 +184,7 @@ database/
 ├── migrations/005_update_cdn_urls.sql
 ├── migrations/006_banner_product_action.sql
 ├── migrations/007_whatsapp_messages.sql
+├── migrations/008_whatsapp_aa_parfums.sql
 └── seed.sql                  # 4 categorías, 12 subcategorías, 8 productos, 72 notas, 3 banners y settings
 ```
 
@@ -285,7 +294,7 @@ El esquema, las migraciones y las consultas se validaron contra PostgreSQL embeb
    pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
    ```
 
-5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql`, `005_update_cdn_urls.sql`, `006_banner_product_action.sql` y `007_whatsapp_messages.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
+5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql`, `005_update_cdn_urls.sql`, `006_banner_product_action.sql`, `007_whatsapp_messages.sql` y `008_whatsapp_aa_parfums.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
 
 6. Construye y despliega:
 

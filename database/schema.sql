@@ -313,9 +313,9 @@ CREATE TABLE store_settings (
     exchange_rate    NUMERIC(14, 4) NOT NULL,
     whatsapp_number  TEXT NOT NULL,
     whatsapp_message TEXT NOT NULL
-        DEFAULT 'Hola PARFUMS, quisiera asesoría para elegir una fragancia.',
+        DEFAULT 'Hola AA PARFUMS, quisiera asesoría para elegir una fragancia.',
     whatsapp_product_message TEXT NOT NULL
-        DEFAULT 'Hola PARFUMS, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.',
+        DEFAULT 'Hola AA PARFUMS, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.',
     whatsapp_order_message TEXT NOT NULL
         DEFAULT 'Hola, quiero finalizar esta compra:',
     instagram_url    TEXT NOT NULL DEFAULT '',

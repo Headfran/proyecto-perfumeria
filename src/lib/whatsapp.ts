@@ -1,5 +1,4 @@
 import type { CartLine, Currency, Product } from "@/types";
-import { BRAND } from "@/lib/brand";
 import {
   CURRENCY_SYMBOLS,
   formatBaseAmount,
@@ -8,12 +7,18 @@ import {
   toBs,
 } from "@/lib/currency";
 
+/**
+ * Nombre que se usa únicamente en los mensajes de WhatsApp. Es independiente
+ * de BRAND.name para no alterar el wordmark visual de la tienda.
+ */
+export const WHATSAPP_BRAND_NAME = "AA PARFUMS";
+
 /** Límite de caracteres de los mensajes editables desde el panel. */
 export const WHATSAPP_MESSAGE_MAX_LENGTH = 500;
 
 /** Valores por defecto que se usaban fijos antes de ser configurables. */
-export const DEFAULT_WHATSAPP_MESSAGE = `Hola ${BRAND.name}, quisiera asesoría para elegir una fragancia.`;
-export const DEFAULT_WHATSAPP_PRODUCT_MESSAGE = `Hola ${BRAND.name}, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.`;
+export const DEFAULT_WHATSAPP_MESSAGE = `Hola ${WHATSAPP_BRAND_NAME}, quisiera asesoría para elegir una fragancia.`;
+export const DEFAULT_WHATSAPP_PRODUCT_MESSAGE = `Hola ${WHATSAPP_BRAND_NAME}, me interesa {marca} {producto} ({ml} ml). Cantidad: {cantidad}.`;
 export const DEFAULT_WHATSAPP_ORDER_MESSAGE =
   "Hola, quiero finalizar esta compra:";
 
@@ -105,7 +110,7 @@ export function buildOrderMessage({
 
   const opening = orderMessage?.trim() || DEFAULT_WHATSAPP_ORDER_MESSAGE;
   const orderLines = [
-    `*NUEVO PEDIDO - ${BRAND.name}*`,
+    `*NUEVO PEDIDO - ${WHATSAPP_BRAND_NAME}*`,
     opening,
     "",
     verticalBar,
