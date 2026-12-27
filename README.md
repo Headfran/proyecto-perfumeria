@@ -50,10 +50,19 @@ Después —o directamente si tu base ya tiene `categories` pero aún no tiene s
 ```bash
 psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/002_subcategories.sql
 psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/003_unisex_subcategory.sql
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/004_banner_actions.sql
 psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/seed.sql  # opcional, idempotente
 ```
 
-La migración `002_subcategories.sql` crea `subcategories`, siembra **Dama** y **Caballero** para cada categoría existente, añade `products.subcategory_id` nullable con `ON DELETE SET NULL` y su índice. Los productos existentes conservan `subcategory_id = NULL` hasta que se les asigne una subcategoría desde el panel. La migración `003_unisex_subcategory.sql` añade **Unisex** a todas las categorías existentes. Ambas son seguras de re-ejecutar y pueden probarse primero en una copia de la base.
+La migración `002_subcategories.sql` crea `subcategories`, siembra **Dama** y **Caballero** para cada categoría existente, añade `products.subcategory_id` nullable con `ON DELETE SET NULL` y su índice. Los productos existentes conservan `subcategory_id = NULL` hasta que se les asigne una subcategoría desde el panel. La migración `003_unisex_subcategory.sql` añade **Unisex** a todas las categorías existentes. `004_banner_actions.sql` añade las acciones estructuradas de los banners. Todas son seguras de re-ejecutar y pueden probarse primero en una copia de la base.
+
+Después de cambiar `R2_PUBLIC_URL` al CDN nuevo (por ejemplo `https://cdn.aaparfums.com`), reescribe las URLs ya guardadas en `products.image_url` y `banners.image_url` conservando la ruta de cada archivo:
+
+```bash
+psql -U postgres -d parfums -v ON_ERROR_STOP=1 -f database/migrations/005_update_cdn_urls.sql
+```
+
+La migración `005_update_cdn_urls.sql` es idempotente: sustituye el host antiguo `*.r2.dev` por `https://cdn.aaparfums.com` y no toca `image_key`, las URLs externas ni las filas ya migradas. Las fotos nuevas se suben con el valor de `R2_PUBLIC_URL`; no hay dominios antiguos escritos en el código.
 
 ### 3. Variables de entorno
 
@@ -109,8 +118,8 @@ pnpm dev
 src/
 ├── actions/                  # Server Actions ("use server")
 │   ├── auth.ts               # loginAction / logoutAction
-│   ├── catalog.ts            # getStorefrontData / getAdminDashboardData (lecturas con subcategorías)
-│   ├── products.ts           # guardar/eliminar productos (+ notas, imágenes y validación de subcategoría)
+│   ├── catalog.ts            # storefront, página del catálogo, bolsa y similares
+│   ├── products.ts           # CRUD de productos + página/búsqueda del panel
 │   ├── banners.ts            # guardar, reordenar, activar/desactivar, eliminar
 │   ├── categories.ts         # CRUD de categorías; al crear inserta Dama, Caballero y Unisex
 │   └── settings.ts           # store_settings
@@ -130,6 +139,7 @@ src/
 │   ├── db.ts                 # pg + Hyperdrive / DATABASE_URL
 │   ├── auth.ts               # JWT, cookie, bcrypt
 │   ├── storage/r2.ts         # uploadImage / deleteImage / validateImageForUpload
+│   ├── product-queries.ts    # LIMIT/OFFSET, filtros, búsqueda y totales en PostgreSQL
 │   ├── imageCompression.ts   # Canvas → WebP (< 1 MB)
 │   ├── imageRules.ts         # límites y MIME compartidos cliente/servidor
 │   ├── storage.ts            # solo la bolsa en localStorage
@@ -141,14 +151,17 @@ database/
 ├── migrations/001_categories.sql
 ├── migrations/002_subcategories.sql
 ├── migrations/003_unisex_subcategory.sql
+├── migrations/004_banner_actions.sql
+├── migrations/005_update_cdn_urls.sql
 └── seed.sql                  # 4 categorías, 12 subcategorías, 8 productos, 72 notas, 3 banners y settings
 ```
 
 ### Flujo de datos
 
-* `src/app/page.tsx` es dinámico (`force-dynamic`): llama a `getStorefrontData()` y pasa productos (con notas, categoría y subcategoría), categorías, subcategorías, banners activos ordenados y `store_settings` a `StoreProvider`.
+* `src/app/page.tsx` es dinámico (`force-dynamic`): llama a `getStorefrontData()` y pasa la primera página del catálogo (12 productos, con notas, categoría y subcategoría), categorías, subcategorías, banners activos ordenados y `store_settings` a `StoreProvider`.
+* El catálogo público pagina en servidor (`LIMIT`/`OFFSET`) con `getCatalogPage`: filtros de categoría, subcategoría, búsqueda y orden, más el total coincidente. La página se vuelve a 1 al cambiar cualquier filtro o búsqueda. La bolsa guarda ids y pide al servidor solo los productos que necesita; las fragancias similares también se consultan bajo demanda.
 * El carrito, la búsqueda y los datos del pedido viven en el cliente. La bolsa se guarda en `localStorage`; el catálogo siempre viene de PostgreSQL. El filtro público es dependiente de la categoría y, con «Todos», permite filtrar directamente Dama / Caballero / Unisex (por slug) entre todas las categorías. La búsqueda de texto incluye el nombre de la categoría y de la subcategoría, sin distinguir tildes ni mayúsculas.
-* El panel (`/admin`) está en un route group protegido por `getSession()` en su layout. `getAdminDashboardData()` también valida la sesión y devuelve todos los banners (activos e inactivos).
+* El panel (`/admin`) está en un route group protegido por `getSession()` en su layout. `getAdminDashboardData()` también valida la sesión y devuelve todos los banners (activos e inactivos) y la primera página de productos (15). `ProductsPanel` busca y pagina en servidor con `getAdminProductsPage`.
 * Cada Server Action administrativa verifica la sesión antes de validar, tocar la base o subir a R2.
 * Tras cada mutación se llama a `revalidatePath("/")` y `revalidatePath("/admin")`.
 
@@ -157,8 +170,11 @@ database/
 | Acción | Descripción |
 | :--- | :--- |
 | `loginAction` / `logoutAction` | Autentican contra `admin_users` y gestionan la cookie de sesión. |
-| `getStorefrontData` | Lectura pública: productos + notas + categoría + subcategoría, categorías, subcategorías, banners activos y settings. No expone `image_key`. |
-| `getAdminDashboardData` | Lectura del panel (requiere sesión): todo el catálogo, banners inactivos y conteo de productos por categoría. |
+| `getStorefrontData` | Lectura pública: categorías, subcategorías, banners activos, settings y primera página del catálogo. No expone `image_key`. |
+| `getCatalogPage` | Página pública del catálogo (`LIMIT`/`OFFSET`) con filtros, búsqueda, orden, totales y contadores de categoría/subcategoría. |
+| `getProductsByIds` / `getSimilarProducts` | Productos puntuales de la bolsa y fragancias similares bajo demanda. |
+| `getAdminDashboardData` | Lectura del panel (requiere sesión): banners inactivos, primera página de productos y total del catálogo. |
+| `getAdminProductsPage` | Página/búsqueda de productos del panel (`LIMIT`/`OFFSET`), solo para sesiones válidas. |
 | `saveProductAction` / `deleteProductAction` | Crear/editar/eliminar productos. Valida en servidor que la subcategoría (opcional) pertenezca a la categoría seleccionada. Las notas se reemplazan con `DELETE` + `INSERT` dentro de la misma transacción. |
 | `saveBannerAction` / `moveBannerAction` / `setBannerActiveAction` / `deleteBannerAction` | CRUD de banners, orden por `sort_order` y estado activo. |
 | `createCategoryAction` / `renameCategoryAction` / `moveCategoryAction` / `deleteCategoryAction` | Categorías dinámicas con slug único y orden. Al crear una categoría se insertan en la misma transacción las subcategorías Dama, Caballero y Unisex. |
@@ -232,7 +248,7 @@ El esquema, las migraciones y las consultas se validaron contra PostgreSQL embeb
 3. Edita `wrangler.jsonc`:
    * `hyperdrive[0].id`: el ID que devolvió `hyperdrive create` (sustituye los ceros).
    * `hyperdrive[0].localConnectionString`: tu PostgreSQL local si vas a previsualizar con Wrangler.
-   * `vars.R2_ACCOUNT_ID`, `vars.R2_BUCKET_NAME`, `vars.R2_PUBLIC_URL`: tus valores reales (la URL pública de R2 o tu dominio personalizado).
+   * `vars.R2_ACCOUNT_ID`, `vars.R2_BUCKET_NAME`, `vars.R2_PUBLIC_URL`: tus valores reales (por ejemplo `https://cdn.aaparfums.com`, sin barra final).
    * Si cambias `name`, actualiza también `services[0].service` (`WORKER_SELF_REFERENCE`).
 
 4. Configura los secretos (no van en `wrangler.jsonc`):
@@ -243,7 +259,7 @@ El esquema, las migraciones y las consultas se validaron contra PostgreSQL embeb
    pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
    ```
 
-5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql` y `003_unisex_subcategory.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
+5. Aplica `database/schema.sql` (o las migraciones `001_categories.sql`, `002_subcategories.sql`, `003_unisex_subcategory.sql`, `004_banner_actions.sql` y `005_update_cdn_urls.sql` si la base ya existía, en ese orden) y crea el dueño con `pnpm create-admin` usando la conexión directa a PostgreSQL.
 
 6. Construye y despliega:
 
@@ -267,7 +283,7 @@ El esquema, las migraciones y las consultas se validaron contra PostgreSQL embeb
 | `R2_ACCESS_KEY_ID` | Access Key ID del token S3 de R2. |
 | `R2_SECRET_ACCESS_KEY` | Secret Access Key del token (nunca con prefijo `NEXT_PUBLIC_`). |
 | `R2_BUCKET_NAME` | Nombre del bucket de imágenes. |
-| `R2_PUBLIC_URL` | URL pública/CDN del bucket (R2.dev o dominio propio), sin barra final. |
+| `R2_PUBLIC_URL` | URL pública/CDN del bucket (por ejemplo `https://cdn.aaparfums.com`), sin barra final. Es la única base de las URLs nuevas. |
 
 `src/lib/db.ts` usa `DATABASE_URL` en `next dev` y, en el Worker/preview de Cloudflare, el `connectionString` del binding `HYPERDRIVE`. Cada operación abre un `Client` de `pg` y lo cierra al terminar; Hyperdrive mantiene el pool real.
 

@@ -43,7 +43,13 @@ interface AdminDashboardProps {
 }
 
 export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
-  const { products, banners, categories, subcategories, settings } = data;
+  const {
+    productsPage,
+    banners,
+    categories,
+    subcategories,
+    settings,
+  } = data;
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
   const [isLoggingOut, startLogout] = useTransition();
 
@@ -55,7 +61,7 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
 
   const getTabCount = (tab: AdminTab): number | null => {
     if (tab === "products") {
-      return products.length;
+      return productsPage.totalCatalog;
     }
 
     if (tab === "banners") {
@@ -246,11 +252,14 @@ export function AdminDashboard({ data, adminEmail }: AdminDashboardProps) {
             <div className={adminStyles.mainInner}>
               <div key={activeTab} className={adminStyles.panel}>
                 {activeTab === "settings" ? (
-                  <SettingsPanel settings={settings} products={products} />
+                  <SettingsPanel
+                    settings={settings}
+                    products={productsPage.products.slice(0, 1)}
+                  />
                 ) : null}
                 {activeTab === "products" ? (
                   <ProductsPanel
-                    products={products}
+                    initialPage={productsPage}
                     categories={categories}
                     subcategories={subcategories}
                     settings={settings}

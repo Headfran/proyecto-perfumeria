@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw, SearchX } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  SearchX,
+} from "lucide-react";
 import { CatalogFilters } from "@/components/CatalogFilters/CatalogFilters";
 import { useCatalogFilters } from "@/components/CatalogFilters/useCatalogFilters";
 import { ProductCard } from "@/components/features/ProductCard";
@@ -27,6 +32,32 @@ export function Catalog() {
           (option) => option.slug === filters.activeSubcategory,
         )?.name
       : null;
+
+  const scrollToCatalogStart = () => {
+    const target = document.getElementById("catalogo");
+
+    if (!target) {
+      return;
+    }
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    target.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage === filters.page || filters.isLoading) {
+      return;
+    }
+
+    filters.setPage(nextPage);
+    scrollToCatalogStart();
+  };
 
   return (
     <section id="catalogo" className={catalogStyles.section}>
@@ -56,7 +87,10 @@ export function Catalog() {
         />
 
         {filters.resultCount > 0 ? (
-          <div className={catalogStyles.grid}>
+          <div
+            aria-busy={filters.isLoading}
+            className={catalogStyles.grid}
+          >
             {filters.products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -100,6 +134,50 @@ export function Catalog() {
             ) : null}
           </div>
         )}
+
+        {filters.resultCount > 0 && filters.totalPages > 1 ? (
+          <nav
+            aria-label="Paginación del catálogo"
+            aria-busy={filters.isLoading}
+            className={catalogStyles.pagination}
+          >
+            <button
+              type="button"
+              onClick={() => handlePageChange(filters.page - 1)}
+              disabled={filters.page <= 1 || filters.isLoading}
+              className={cn(
+                buttonClasses("outline", "sm"),
+                catalogStyles.paginationButton,
+              )}
+            >
+              <ChevronLeft aria-hidden="true" size={14} strokeWidth={1.6} />
+              Anterior
+            </button>
+
+            <p aria-live="polite" className={catalogStyles.pageStatus}>
+              Página{" "}
+              <strong className={catalogStyles.pageNumber}>
+                {filters.page}
+              </strong>{" "}
+              de {filters.totalPages}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(filters.page + 1)}
+              disabled={
+                filters.page >= filters.totalPages || filters.isLoading
+              }
+              className={cn(
+                buttonClasses("outline", "sm"),
+                catalogStyles.paginationButton,
+              )}
+            >
+              Siguiente
+              <ChevronRight aria-hidden="true" size={14} strokeWidth={1.6} />
+            </button>
+          </nav>
+        ) : null}
       </div>
 
       {selectedProduct ? (

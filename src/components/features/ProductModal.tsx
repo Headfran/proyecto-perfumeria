@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Expand, MessageCircle, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { getSimilarProducts } from "@/actions/catalog";
 import modalStyles from "@/components/features/ProductModal.module.scss";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { MediaImage } from "@/components/ui/MediaImage";
@@ -41,10 +42,37 @@ export function ProductModal({
 }: ProductModalProps) {
   const titleId = useId();
   const similarId = useId();
-  const { addToCart, cartLines, openCart, products, settings } = useStore();
+  const {
+    addToCart,
+    cartLines,
+    openCart,
+    products,
+    registerProducts,
+    settings,
+  } = useStore();
   const { notify } = useToast();
   const [quantity, setQuantity] = useState(1);
   const [isImageOpen, setIsImageOpen] = useState(false);
+
+  // La página actual solo conoce su tanda de productos. El servidor completa
+  // las similares sin cargar todo el catálogo en el navegador.
+  useEffect(() => {
+    let cancelled = false;
+
+    getSimilarProducts(product.id)
+      .then((similar) => {
+        if (!cancelled) {
+          registerProducts(similar);
+        }
+      })
+      .catch((error) => {
+        console.error("No se pudieron cargar las fragancias similares:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id, registerProducts]);
 
   const cartQuantity =
     cartLines.find((line) => line.productId === product.id)?.quantity ?? 0;

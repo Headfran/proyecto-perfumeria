@@ -469,3 +469,34 @@
     border-radius: 0.5rem !important;
   }
 }
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba($gold, 0.15);
+}
+
+.paginationButton {
+  min-width: 7.25rem;
+  justify-content: center;
+  border-radius: 0.625rem !important;
+}
+
+.pageStatus {
+  font-family: $font-sans;
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.pageNumber {
+  color: $gold-light;
+  font-weight: 500;
+}

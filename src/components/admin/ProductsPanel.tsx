@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ChevronLeft,
+  ChevronRight,
   Package,
   Pencil,
   Plus,
@@ -10,7 +12,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { deleteProductAction } from "@/actions/products";
+import {
+  deleteProductAction,
+  getAdminProductsPage,
+} from "@/actions/products";
 import { ProductFormDrawer } from "@/components/admin/ProductFormDrawer";
 import productStyles from "@/components/admin/ProductsPanel.module.scss";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -18,8 +23,9 @@ import { MediaImage } from "@/components/ui/MediaImage";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { useToast } from "@/components/ui/Toast";
 import { formatBaseAmount, formatBsAmount, toBs } from "@/lib/currency";
-import { normalizeSearchText } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type {
+  AdminProductsPage,
   Category,
   Product,
   StoreSettings,
@@ -52,14 +58,20 @@ function getCategoryLabel(product: Product): string {
 }
 
 interface ProductsPanelProps {
-  products: Product[];
+  initialPage: AdminProductsPage;
   categories: Category[];
   subcategories: Subcategory[];
   settings: StoreSettings;
 }
 
+function adminRequestKey(page: number, search: string): string {
+  return JSON.stringify([page, search]);
+}
+
+const SEARCH_DEBOUNCE_MS = 250;
+
 export function ProductsPanel({
-  products,
+  initialPage,
   categories,
   subcategories,
   settings,
@@ -67,39 +79,109 @@ export function ProductsPanel({
   const router = useRouter();
   const { notify } = useToast();
   const [isPending, startTransition] = useTransition();
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(initialPage.page);
+  const [pageData, setPageData] = useState<AdminProductsPage>(initialPage);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [isLoading, startLoadingTransition] = useTransition();
   const [editor, setEditor] = useState<ProductEditor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
+  const loadedKeyRef = useRef(
+    adminRequestKey(initialPage.page, ""),
+  );
 
-  const filteredProducts = useMemo(() => {
-    const tokens = normalizeSearchText(searchQuery)
-      .split(/\s+/)
-      .filter(Boolean);
-
-    if (tokens.length === 0) {
-      return products;
+  useEffect(() => {
+    if (searchQuery === searchInput) {
+      return;
     }
 
-    return products.filter((product) => {
-      const haystack = normalizeSearchText(
-        [
-          product.name,
-          product.brand,
-          product.category,
-          product.subcategory ?? "",
-          product.family,
-          product.description,
-          ...product.notes.top,
-          ...product.notes.heart,
-          ...product.notes.base,
-        ].join(" "),
-      );
+    const timer = window.setTimeout(() => {
+      setSearchQuery(searchInput);
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
 
-      return tokens.every((token) => haystack.includes(token));
+    return () => window.clearTimeout(timer);
+  }, [searchInput, searchQuery]);
+
+  useEffect(() => {
+    const requestKey = adminRequestKey(page, searchQuery);
+
+    if (requestKey === loadedKeyRef.current && reloadTick === 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    startLoadingTransition(async () => {
+      try {
+        const result = await getAdminProductsPage({
+          page,
+          search: searchQuery,
+        });
+
+        if (cancelled) {
+          return;
+        }
+
+        if (!result.ok) {
+          notify(result.message, {
+            tone: "error",
+            title: "No se pudieron cargar los productos",
+          });
+          return;
+        }
+
+        setPageData(result.data);
+        loadedKeyRef.current = adminRequestKey(
+          result.data.page,
+          searchQuery,
+        );
+
+        if (result.data.page !== page) {
+          setPage(result.data.page);
+        }
+
+        setReloadTick(0);
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+
+        console.error("Error al cargar los productos:", error);
+        notify("No se pudo conectar con el servidor. Inténtalo de nuevo.", {
+          tone: "error",
+          title: "No se pudieron cargar los productos",
+        });
+      }
     });
-  }, [products, searchQuery]);
 
-  const hasSearch = searchQuery.trim().length > 0;
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    notify,
+    page,
+    reloadTick,
+    searchQuery,
+    startLoadingTransition,
+  ]);
+
+  const hasSearch = searchInput.trim().length > 0;
+  const totalCatalog = pageData.totalCatalog;
+
+  const handlePageChange = (nextPage: number) => {
+    if (isLoading) {
+      return;
+    }
+
+    setPage(Math.min(Math.max(1, nextPage), pageData.totalPages));
+  };
+
+  const handleEditorClose = () => {
+    setEditor(null);
+    setReloadTick((tick) => tick + 1);
+  };
 
   const handleDelete = () => {
     if (!pendingDelete || isPending) {
@@ -122,6 +204,7 @@ export function ProductsPanel({
 
         notify(result.message, { tone: "success", title: "Producto eliminado" });
         setPendingDelete(null);
+        setReloadTick((tick) => tick + 1);
         router.refresh();
       } catch (error) {
         console.error("Error al eliminar el producto:", error);
@@ -155,7 +238,7 @@ export function ProductsPanel({
         </button>
       </header>
 
-      {products.length === 0 ? (
+      {totalCatalog === 0 ? (
         <div className={productStyles.empty}>
           <div className={productStyles.emptyIconWrap}>
             <Package
@@ -194,15 +277,15 @@ export function ProductsPanel({
               <input
                 id="products-search"
                 type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Buscar por nombre, marca o nota..."
                 className={productStyles.searchInput}
               />
               {hasSearch ? (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
+                  onClick={() => setSearchInput("")}
                   aria-label="Limpiar búsqueda"
                   className={productStyles.clearSearch}
                 >
@@ -211,9 +294,16 @@ export function ProductsPanel({
               ) : null}
             </div>
 
+            <span
+              aria-live="polite"
+              className={productStyles.count}
+            >
+              {pageData.total}{" "}
+              {pageData.total === 1 ? "producto" : "productos"}
+            </span>
           </div>
 
-          {filteredProducts.length === 0 ? (
+          {pageData.total === 0 ? (
             <div className={productStyles.noResults}>
               <Search
                 aria-hidden="true"
@@ -226,7 +316,7 @@ export function ProductsPanel({
               </p>
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => setSearchInput("")}
                 className={buttonClasses("outline", "sm", productStyles.emptyAction)}
               >
                 Limpiar búsqueda
@@ -259,7 +349,7 @@ export function ProductsPanel({
                     </tr>
                   </thead>
                   <tbody className={productStyles.tbody}>
-                    {filteredProducts.map((product) => {
+                    {pageData.products.map((product) => {
                       const availabilityBadge = getAvailabilityBadge(
                         product.isAvailable,
                       );
@@ -365,7 +455,7 @@ export function ProductsPanel({
               </div>
 
               <ul className={productStyles.mobileList}>
-                {filteredProducts.map((product) => {
+                {pageData.products.map((product) => {
                   const availabilityBadge = getAvailabilityBadge(
                     product.isAvailable,
                   );
@@ -457,6 +547,50 @@ export function ProductsPanel({
               </ul>
             </div>
           )}
+
+          {pageData.totalPages > 1 ? (
+            <nav
+              aria-label="Paginación de productos"
+              aria-busy={isLoading}
+              className={productStyles.pagination}
+            >
+              <button
+                type="button"
+                onClick={() => handlePageChange(pageData.page - 1)}
+                disabled={pageData.page <= 1 || isLoading}
+                className={cn(
+                  buttonClasses("outline", "sm"),
+                  productStyles.paginationButton,
+                )}
+              >
+                <ChevronLeft aria-hidden="true" size={14} strokeWidth={1.6} />
+                Anterior
+              </button>
+
+              <p aria-live="polite" className={productStyles.pageStatus}>
+                Página{" "}
+                <strong className={productStyles.pageNumber}>
+                  {pageData.page}
+                </strong>{" "}
+                de {pageData.totalPages}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => handlePageChange(pageData.page + 1)}
+                disabled={
+                  pageData.page >= pageData.totalPages || isLoading
+                }
+                className={cn(
+                  buttonClasses("outline", "sm"),
+                  productStyles.paginationButton,
+                )}
+              >
+                Siguiente
+                <ChevronRight aria-hidden="true" size={14} strokeWidth={1.6} />
+              </button>
+            </nav>
+          ) : null}
         </>
       )}
 
@@ -467,7 +601,7 @@ export function ProductsPanel({
           categories={categories}
           subcategories={subcategories}
           settings={settings}
-          onClose={() => setEditor(null)}
+          onClose={handleEditorClose}
         />
       ) : null}
 

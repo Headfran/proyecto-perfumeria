@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
   images: {
     // Las imágenes se optimizan en el cliente y se sirven desde Cloudflare R2.
     unoptimized: true,
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "cdn.aaparfums.com",
+        pathname: "/**",
+      },
+    ],
   },
   sassOptions: {
     loadPaths: [path.join(__dirname, "src/styles")],

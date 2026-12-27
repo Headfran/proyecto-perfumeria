@@ -1,20 +1,46 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { useStore } from "@/context/StoreContext";
 import {
-  productMatchesSearch,
-  sortProducts,
-  tokenizeSearchQuery,
-} from "@/lib/catalog";
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { getCatalogPage } from "@/actions/catalog";
+import { useToast } from "@/components/ui/Toast";
+import { useStore } from "@/context/StoreContext";
 import {
   CATALOG_ALL_FILTER,
   CATALOG_ALL_SUBCATEGORY,
+  type CatalogPage,
   type CatalogSort,
   type Category,
   type Product,
   type SubcategoryFilterOption,
 } from "@/types";
+
+const SEARCH_DEBOUNCE_MS = 250;
+
+function buildFilterKey(
+  categoryId: string,
+  subcategory: string,
+  search: string,
+  sort: CatalogSort,
+): string {
+  return JSON.stringify([categoryId, subcategory, search, sort]);
+}
+
+function buildRequestKey(
+  categoryId: string,
+  subcategory: string,
+  search: string,
+  sort: CatalogSort,
+  page: number,
+): string {
+  return JSON.stringify([categoryId, subcategory, search, sort, page]);
+}
 
 export interface CatalogFiltersModel {
   query: string;
@@ -32,27 +58,38 @@ export interface CatalogFiltersModel {
   sort: CatalogSort;
   categoryCounts: Record<string, number>;
   subcategoryCounts: Record<string, number>;
-  allProducts: Product[];
+  /** Productos que ha devuelto la página actual. */
   products: Product[];
+  /** Productos conocidos en cliente (página, bolsa y similares). */
+  allProducts: Product[];
+  /** Total de productos del catálogo sin filtros. */
   totalCount: number;
+  /** Total de productos que coinciden con los filtros activos. */
   resultCount: number;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  isLoading: boolean;
   hasActiveFilters: boolean;
   setQuery: (value: string) => void;
   setActiveCategory: (categoryId: string) => void;
   setActiveSubcategory: (subcategorySlug: string) => void;
   setSort: (sort: CatalogSort) => void;
+  setPage: (page: number) => void;
   clearFilters: () => void;
 }
 
 /**
  * Estado y lógica del catálogo: búsqueda, filtro por categoría dinámica,
  * subcategoría dependiente de la categoría (o directa por slug cuando se
- * muestran todas) y ordenamiento. Los datos vienen de StoreContext, que los
- * recibe del servidor en cada petición.
+ * muestran todas), orden y paginación. Los filtros y la página se resuelven en
+ * PostgreSQL mediante getCatalogPage; aquí solo se conserva la página visible.
  */
 export function useCatalogFilters(): CatalogFiltersModel {
   const {
-    products,
+    products: knownProducts,
+    initialCatalog,
+    registerProducts,
     categories,
     subcategories,
     searchQuery,
@@ -128,125 +165,146 @@ export function useCatalogFilters(): CatalogFiltersModel {
       ? catalogSubcategoryState
       : CATALOG_ALL_SUBCATEGORY;
 
-  const tokens = useMemo(
-    () => tokenizeSearchQuery(searchQuery),
-    [searchQuery],
+  const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
+  const [catalogPage, setCatalogPage] = useState<CatalogPage>(initialCatalog);
+  const [pageState, setPageState] = useState<{
+    key: string;
+    page: number;
+  }>(() => ({
+    key: buildFilterKey(
+      activeCategory,
+      activeSubcategory,
+      searchQuery,
+      catalogSort,
+    ),
+    page: 1,
+  }));
+  const [isLoading, startTransition] = useTransition();
+  const { notify } = useToast();
+
+  const filterKey = buildFilterKey(
+    activeCategory,
+    activeSubcategory,
+    searchQuery,
+    catalogSort,
+  );
+  const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+
+  // Al cambiar cualquier filtro, búsqueda u orden se vuelve siempre a la
+  // página 1; incluso al regresar a un filtro usado antes. Se ajusta durante
+  // el render (patrón de estado derivado) para no lanzar una petición con la
+  // página vieja antes de que el efecto la restablezca.
+  const filterChanged = lastFilterKey !== filterKey;
+
+  if (filterChanged) {
+    setLastFilterKey(filterKey);
+    setPageState({ key: filterKey, page: 1 });
+  }
+
+  const currentPage =
+    filterChanged || pageState.key !== filterKey ? 1 : pageState.page;
+
+  // La primera página del servidor corresponde a los filtros por defecto.
+  const loadedKeyRef = useRef(
+    buildRequestKey(
+      CATALOG_ALL_FILTER,
+      CATALOG_ALL_SUBCATEGORY,
+      "",
+      "destacados",
+      initialCatalog.page,
+    ),
   );
 
-  const searchedProducts = useMemo(
-    () =>
-      products.filter((product) => productMatchesSearch(product, tokens)),
-    [products, tokens],
-  );
-
-  const subcategorySlugById = useMemo(
-    () =>
-      new Map(
-        subcategories.map((subcategory) => [
-          subcategory.id,
-          subcategory.slug,
-        ]),
-      ),
-    [subcategories],
-  );
-
-  const subcategoryMatchedProducts = useMemo(() => {
-    if (activeSubcategory === CATALOG_ALL_SUBCATEGORY) {
-      return searchedProducts;
+  useEffect(() => {
+    if (debouncedSearch === searchQuery) {
+      return;
     }
 
-    return searchedProducts.filter((product) => {
-      if (!product.subcategoryId) {
-        return false;
-      }
-
-      return (
-        subcategorySlugById.get(product.subcategoryId) === activeSubcategory
-      );
-    });
-  }, [activeSubcategory, searchedProducts, subcategorySlugById]);
-
-  // Los contadores de categoría reflejan la búsqueda y la subcategoría activa:
-  // así el número de cada pill coincide con lo que se ve al pulsarlo.
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      [CATALOG_ALL_FILTER]: subcategoryMatchedProducts.length,
-    };
-
-    for (const category of categories) {
-      counts[category.id] = subcategoryMatchedProducts.filter(
-        (product) => product.categoryId === category.id,
-      ).length;
-    }
-
-    return counts;
-  }, [subcategoryMatchedProducts, categories]);
-
-  // Los contadores de subcategoría reflejan la búsqueda y la categoría activa,
-  // pero no la propia subcategoría seleccionada, para poder cambiar entre ellas.
-  const subcategoryCounts = useMemo(() => {
-    const idsBySlug = new Map<string, Set<string>>();
-
-    for (const subcategory of subcategories) {
-      if (
-        activeCategory !== CATALOG_ALL_FILTER &&
-        subcategory.categoryId !== activeCategory
-      ) {
-        continue;
-      }
-
-      const ids = idsBySlug.get(subcategory.slug) ?? new Set<string>();
-      ids.add(subcategory.id);
-      idsBySlug.set(subcategory.slug, ids);
-    }
-
-    const searchedInCategory = searchedProducts.filter(
-      (product) =>
-        activeCategory === CATALOG_ALL_FILTER ||
-        product.categoryId === activeCategory,
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(searchQuery),
+      SEARCH_DEBOUNCE_MS,
     );
-    const counts: Record<string, number> = {
-      [CATALOG_ALL_SUBCATEGORY]: searchedInCategory.length,
-    };
 
-    for (const option of subcategoryOptions) {
-      const ids = idsBySlug.get(option.slug);
+    return () => window.clearTimeout(timer);
+  }, [debouncedSearch, searchQuery]);
 
-      counts[option.slug] = ids
-        ? searchedInCategory.filter(
-            (product) =>
-              product.subcategoryId !== null && ids.has(product.subcategoryId),
-          ).length
-        : 0;
+  const requestKey = buildRequestKey(
+    activeCategory,
+    activeSubcategory,
+    debouncedSearch,
+    catalogSort,
+    currentPage,
+  );
+
+  useEffect(() => {
+    // Mientras la búsqueda está en debounce se evita pedir una página con el
+    // texto anterior; el efecto se repetirá cuando cambie debouncedSearch.
+    if (searchQuery !== debouncedSearch) {
+      return;
     }
 
-    return counts;
+    if (requestKey === loadedKeyRef.current) {
+      return;
+    }
+
+    let cancelled = false;
+
+    startTransition(async () => {
+      try {
+        const result = await getCatalogPage({
+          categoryId: activeCategory,
+          subcategory: activeSubcategory,
+          search: debouncedSearch,
+          sort: catalogSort,
+          page: currentPage,
+        });
+
+        if (cancelled) {
+          return;
+        }
+
+        setCatalogPage(result);
+        registerProducts(result.products);
+        loadedKeyRef.current = buildRequestKey(
+          activeCategory,
+          activeSubcategory,
+          debouncedSearch,
+          catalogSort,
+          result.page,
+        );
+
+        if (result.page !== currentPage) {
+          setPageState({ key: filterKey, page: result.page });
+        }
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+
+        console.error("No se pudo cargar la página del catálogo:", error);
+        notify("No se pudo cargar el catálogo. Inténtalo de nuevo.", {
+          tone: "error",
+          title: "Catálogo",
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     activeCategory,
-    searchedProducts,
-    subcategories,
-    subcategoryOptions,
+    activeSubcategory,
+    catalogSort,
+    currentPage,
+    debouncedSearch,
+    filterKey,
+    notify,
+    registerProducts,
+    requestKey,
+    searchQuery,
+    startTransition,
   ]);
-
-  const categoryProducts = useMemo(
-    () =>
-      activeCategory === CATALOG_ALL_FILTER
-        ? subcategoryMatchedProducts
-        : subcategoryMatchedProducts.filter(
-            (product) => product.categoryId === activeCategory,
-          ),
-    [activeCategory, subcategoryMatchedProducts],
-  );
-
-  const sortedProducts = useMemo(
-    () => sortProducts(categoryProducts, catalogSort),
-    [categoryProducts, catalogSort],
-  );
-
-  const hasActiveFilters =
-    activeCategory !== CATALOG_ALL_FILTER ||
-    activeSubcategory !== CATALOG_ALL_SUBCATEGORY ||
-    searchQuery.trim().length > 0;
 
   const setActiveCategory = useCallback(
     (categoryId: string) => {
@@ -301,9 +359,28 @@ export function useCatalogFilters(): CatalogFiltersModel {
     [subcategoryOptions, setCatalogSubcategoryState],
   );
 
+  const setPage = useCallback(
+    (nextPage: number) => {
+      if (!Number.isFinite(nextPage)) {
+        return;
+      }
+
+      setPageState({
+        key: filterKey,
+        page: Math.max(1, Math.floor(nextPage)),
+      });
+    },
+    [filterKey],
+  );
+
   const clearFilters = useCallback(() => {
     resetCatalogFilters();
   }, [resetCatalogFilters]);
+
+  const hasActiveFilters =
+    activeCategory !== CATALOG_ALL_FILTER ||
+    activeSubcategory !== CATALOG_ALL_SUBCATEGORY ||
+    searchQuery.trim().length > 0;
 
   return {
     query: searchQuery,
@@ -312,17 +389,22 @@ export function useCatalogFilters(): CatalogFiltersModel {
     activeCategory,
     activeSubcategory,
     sort: catalogSort,
-    categoryCounts,
-    subcategoryCounts,
-    allProducts: products,
-    products: sortedProducts,
-    totalCount: products.length,
-    resultCount: sortedProducts.length,
+    categoryCounts: catalogPage.categoryCounts,
+    subcategoryCounts: catalogPage.subcategoryCounts,
+    products: catalogPage.products,
+    allProducts: knownProducts,
+    totalCount: catalogPage.totalCatalog,
+    resultCount: catalogPage.total,
+    page: currentPage,
+    totalPages: catalogPage.totalPages,
+    pageSize: catalogPage.pageSize,
+    isLoading,
     hasActiveFilters,
     setQuery: setSearchQuery,
     setActiveCategory,
     setActiveSubcategory,
     setSort: setCatalogSort,
+    setPage,
     clearFilters,
   };
 }

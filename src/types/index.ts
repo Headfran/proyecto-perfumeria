@@ -161,17 +161,67 @@ export type AddToCartResult =
       message: string;
     };
 
+/** Filtros y paginación que acepta la lectura paginada del catálogo público. */
+export interface CatalogQuery {
+  page?: number;
+  pageSize?: number;
+  /** `CATALOG_ALL_FILTER`/null o el id de una categoría. */
+  categoryId?: string | null;
+  /** `CATALOG_ALL_SUBCATEGORY`/null o el slug de la subcategoría. */
+  subcategory?: string | null;
+  search?: string;
+  sort?: CatalogSort;
+}
+
+/** Página del catálogo público junto con los totales para los controles. */
+export interface CatalogPage {
+  products: Product[];
+  /** Productos que coinciden con los filtros activos, en todas las páginas. */
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  /** Total de productos del catálogo sin aplicar filtros. */
+  totalCatalog: number;
+  categoryCounts: Record<string, number>;
+  subcategoryCounts: Record<string, number>;
+}
+
+/** Filtros y paginación de la lectura paginada del panel de productos. */
+export interface AdminProductsQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+}
+
+/** Página de productos del panel (incluye `imageKey` para editar/borrar). */
+export interface AdminProductsPage {
+  products: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  totalCatalog: number;
+}
+
 /** Datos que alimentan la tienda pública (solo banners activos). */
 export interface StorefrontData {
-  products: Product[];
   categories: Category[];
   subcategories: Subcategory[];
   banners: Banner[];
   settings: StoreSettings;
+  /** Primera página del catálogo; el resto se pide paginado al servidor. */
+  catalog: CatalogPage;
 }
 
-/** Datos del panel: incluye todos los banners (activos e inactivos). */
-export type AdminDashboardData = StorefrontData;
+/** Datos del panel: banners activos e inactivos y la primera página de productos. */
+export interface AdminDashboardData {
+  categories: Category[];
+  subcategories: Subcategory[];
+  banners: Banner[];
+  settings: StoreSettings;
+  productsPage: AdminProductsPage;
+}
 
 /** Entrada de la Server Action de productos (validada en servidor). */
 export interface ProductInput {

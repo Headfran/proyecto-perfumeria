@@ -212,6 +212,21 @@ export function CatalogFilters({
         </div>
 
         <div className={filterStyles.meta}>
+          <p
+            aria-live="polite"
+            aria-atomic="true"
+            className={filterStyles.resultCount}
+          >
+            <span className={filterStyles.countNumber}>{resultCount}</span>
+            {hasActiveFilters && resultCount !== totalCount ? (
+              <>
+                {" de "}
+                <span className={filterStyles.countTotal}>{totalCount}</span>
+              </>
+            ) : null}{" "}
+            {resultCount === 1 ? "fragancia" : "fragancias"}
+          </p>
+
           {hasActiveFilters ? (
             <button
               type="button"

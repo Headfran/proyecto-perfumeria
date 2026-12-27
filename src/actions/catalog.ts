@@ -3,12 +3,22 @@
 import { getSession } from "@/lib/auth";
 import { parseStoredBannerAction } from "@/lib/banner-actions";
 import { withDb } from "@/lib/db";
+import {
+  ADMIN_PRODUCTS_PAGE_SIZE,
+  PUBLIC_CATALOG_PAGE_SIZE,
+  loadAdminProductsPage,
+  loadCatalogPage,
+  loadProductsByIds,
+  loadSimilarProducts,
+} from "@/lib/product-queries";
+import { isUuid } from "@/lib/validation";
 import type {
   AdminDashboardData,
   Banner,
+  CatalogPage,
+  CatalogQuery,
   Category,
   Product,
-  ProductNotes,
   StoreSettings,
   StorefrontData,
   Subcategory,
@@ -30,31 +40,6 @@ interface SubcategoryRow {
   slug: string;
   sort_order: number;
   product_count: number;
-}
-
-interface ProductRow {
-  id: string;
-  slug: string;
-  name: string;
-  brand: string;
-  category_id: string;
-  category_name: string;
-  subcategory_id: string | null;
-  subcategory_name: string | null;
-  family: string;
-  description: string;
-  size_ml: number;
-  price: number;
-  is_available: boolean;
-  featured: boolean;
-  image_url: string | null;
-  image_key: string | null;
-}
-
-interface NoteRow {
-  product_id: string;
-  layer: "top" | "heart" | "base";
-  note: string;
 }
 
 interface BannerRow {
@@ -79,8 +64,6 @@ interface SettingsRow {
   tiktok_url: string;
   facebook_url: string;
 }
-
-const EMPTY_NOTES: ProductNotes = { top: [], heart: [], base: [] };
 
 const DEFAULT_SETTINGS: StoreSettings = {
   currency: "USD",
@@ -127,63 +110,6 @@ async function loadSubcategories(client: Client): Promise<Subcategory[]> {
     slug: row.slug,
     sortOrder: row.sort_order,
     productCount: row.product_count,
-  }));
-}
-
-async function loadProducts(client: Client): Promise<Product[]> {
-  const [productResult, notesResult] = [
-    await client.query<ProductRow>(
-      `SELECT p.id, p.slug, p.name, p.brand, p.category_id,
-              c.name AS category_name, p.subcategory_id,
-              s.name AS subcategory_name, p.family, p.description, p.size_ml,
-              p.price::float8 AS price, p.is_available, p.featured,
-              p.image_url, p.image_key
-       FROM products p
-       JOIN categories c ON c.id = p.category_id
-       LEFT JOIN subcategories s
-              ON s.id = p.subcategory_id AND s.category_id = p.category_id
-       ORDER BY p.featured DESC, c.sort_order ASC, p.name ASC`,
-    ),
-    await client.query<NoteRow>(
-      `SELECT product_id, layer, note
-       FROM product_notes
-       ORDER BY product_id,
-                CASE layer WHEN 'top' THEN 1 WHEN 'heart' THEN 2 ELSE 3 END,
-                position ASC`,
-    ),
-  ];
-
-  const notesByProduct = new Map<string, ProductNotes>();
-
-  for (const row of notesResult.rows) {
-    let notes = notesByProduct.get(row.product_id);
-
-    if (!notes) {
-      notes = { top: [], heart: [], base: [] };
-      notesByProduct.set(row.product_id, notes);
-    }
-
-    notes[row.layer].push(row.note);
-  }
-
-  return productResult.rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    brand: row.brand,
-    categoryId: row.category_id,
-    category: row.category_name,
-    subcategoryId: row.subcategory_id,
-    subcategory: row.subcategory_name,
-    family: row.family,
-    notes: notesByProduct.get(row.id) ?? { ...EMPTY_NOTES },
-    description: row.description,
-    sizeMl: row.size_ml,
-    price: Number(row.price),
-    isAvailable: row.is_available,
-    featured: row.featured,
-    image: row.image_url ?? "",
-    imageKey: row.image_key,
   }));
 }
 
@@ -240,22 +166,35 @@ async function loadSettings(client: Client): Promise<StoreSettings> {
   };
 }
 
+function stripImageKeys(products: Product[]): Product[] {
+  return products.map((product) => ({ ...product, imageKey: null }));
+}
+
+function stripCatalogImageKeys(page: CatalogPage): CatalogPage {
+  return { ...page, products: stripImageKeys(page.products) };
+}
+
 /**
- * Lectura pública: todos los productos con notas y categoría, solo banners
- * activos en su orden y la configuración de la tienda. No expone image_key.
+ * Lectura pública: categorías, subcategorías, banners activos, configuración
+ * y solo la primera página del catálogo. El resto se pide con getCatalogPage.
+ * No expone image_key.
  */
 export async function getStorefrontData(): Promise<StorefrontData> {
   return withDb(async (client) => {
     const categories = await loadCategories(client);
     const subcategories = await loadSubcategories(client);
-    const products = await loadProducts(client);
+    const catalog = await loadCatalogPage(client, {
+      page: 1,
+      pageSize: PUBLIC_CATALOG_PAGE_SIZE,
+      sort: "destacados",
+    });
     const banners = await loadBanners(client, true);
     const settings = await loadSettings(client);
 
     return {
       categories,
       subcategories,
-      products: products.map((product) => ({ ...product, imageKey: null })),
+      catalog: stripCatalogImageKeys(catalog),
       banners: banners.map((banner) => ({ ...banner, imageKey: null })),
       settings,
     };
@@ -263,8 +202,46 @@ export async function getStorefrontData(): Promise<StorefrontData> {
 }
 
 /**
- * Lectura del panel: todos los banners (activos e inactivos), productos con
- * image_key y categorías con conteo de productos. Exige sesión válida.
+ * Página del catálogo público con filtros, búsqueda, orden y totales. Se usa
+ * desde el cliente para paginar sin volver a cargar todos los productos.
+ */
+export async function getCatalogPage(query: CatalogQuery): Promise<CatalogPage> {
+  return withDb(async (client) => {
+    const page = await loadCatalogPage(client, query ?? {});
+    return stripCatalogImageKeys(page);
+  });
+}
+
+/** Productos puntuales de la bolsa (solo los ids presentes en el navegador). */
+export async function getProductsByIds(
+  productIds: string[],
+): Promise<Product[]> {
+  if (!Array.isArray(productIds)) {
+    return [];
+  }
+
+  return withDb(async (client) => {
+    const products = await loadProductsByIds(client, productIds);
+    return stripImageKeys(products);
+  });
+}
+
+/** Fragancias similares a una ficha, calculadas en base de datos. */
+export async function getSimilarProducts(productId: string): Promise<Product[]> {
+  if (!isUuid(productId)) {
+    return [];
+  }
+
+  return withDb(async (client) => {
+    const products = await loadSimilarProducts(client, productId);
+    return stripImageKeys(products);
+  });
+}
+
+/**
+ * Datos iniciales del panel: banners (activos e inactivos), configuración,
+ * categorías y solo la primera página de productos con image_key. El resto de
+ * páginas y las búsquedas se piden con getAdminProductsPage. Exige sesión.
  */
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const session = await getSession();
@@ -276,10 +253,14 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   return withDb(async (client) => {
     const categories = await loadCategories(client);
     const subcategories = await loadSubcategories(client);
-    const products = await loadProducts(client);
+    const productsPage = await loadAdminProductsPage(client, {
+      page: 1,
+      pageSize: ADMIN_PRODUCTS_PAGE_SIZE,
+      search: "",
+    });
     const banners = await loadBanners(client, false);
     const settings = await loadSettings(client);
 
-    return { categories, subcategories, products, banners, settings };
+    return { categories, subcategories, banners, settings, productsPage };
   });
 }

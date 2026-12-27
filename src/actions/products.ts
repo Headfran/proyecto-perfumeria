@@ -4,6 +4,7 @@ import type { Client } from "pg";
 import { ActionError, actionFailure } from "@/lib/action-result";
 import { getSession } from "@/lib/auth";
 import { withDb, withTransaction } from "@/lib/db";
+import { loadAdminProductsPage } from "@/lib/product-queries";
 import { revalidateStorefrontAndAdmin } from "@/lib/revalidate";
 import { slugify } from "@/lib/slug";
 import {
@@ -13,7 +14,13 @@ import {
   type UploadImageResult,
 } from "@/lib/storage/r2";
 import { isUuid } from "@/lib/validation";
-import type { ActionResult, ProductInput, ProductNotes } from "@/types";
+import type {
+  ActionResult,
+  AdminProductsPage,
+  AdminProductsQuery,
+  ProductInput,
+  ProductNotes,
+} from "@/types";
 
 const UNAUTHORIZED_MESSAGE =
   "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
@@ -515,4 +522,28 @@ export async function deleteProductAction(
   }
 
   return { ok: true, data: null, message: "Producto eliminado." };
+}
+
+/**
+ * Lectura paginada y buscada del panel. Solo devuelve una página de productos
+ * (con notas e image_key) para no cargar todo el catálogo en cada petición.
+ */
+export async function getAdminProductsPage(
+  query: AdminProductsQuery,
+): Promise<ActionResult<AdminProductsPage>> {
+  const session = await getSession();
+
+  if (!session) {
+    return { ok: false, message: UNAUTHORIZED_MESSAGE };
+  }
+
+  try {
+    const data = await withDb((client) =>
+      loadAdminProductsPage(client, query ?? {}),
+    );
+
+    return { ok: true, data, message: "Productos cargados." };
+  } catch (error) {
+    return actionFailure(error, "No se pudieron cargar los productos.");
+  }
 }

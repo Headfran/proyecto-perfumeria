@@ -6,11 +6,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
+import { getProductsByIds } from "@/actions/catalog";
 import { getCartLines, normalizeCart } from "@/lib/cart";
 import { loadCart, saveCart } from "@/lib/storage";
 import {
@@ -20,6 +22,7 @@ import {
   type Banner,
   type CartItem,
   type CartLine,
+  type CatalogPage,
   type CatalogSort,
   type Category,
   type Product,
@@ -29,8 +32,16 @@ import {
 } from "@/types";
 
 interface StoreContextValue {
-  /* Catálogo (datos del servidor) */
+  /**
+   * Productos conocidos en cliente: página visible, bolsa y fragancias
+   * similares ya consultadas. No es el catálogo completo; la paginación vive
+   * en el servidor.
+   */
   products: Product[];
+  /** Primera página del catálogo recibida durante el render del servidor. */
+  initialCatalog: CatalogPage;
+  /** Incorpora productos de una página, de la bolsa o de similares al registro. */
+  registerProducts: (products: Product[]) => void;
   categories: Category[];
   subcategories: Subcategory[];
   banners: Banner[];
@@ -92,7 +103,10 @@ function sameCartItems(a: CartItem[], b: CartItem[]): boolean {
 }
 
 export function StoreProvider({ initialData, children }: StoreProviderProps) {
-  const { products, categories, subcategories, banners, settings } = initialData;
+  const { categories, subcategories, banners, settings, catalog } = initialData;
+  const [products, setProducts] = useState<Product[]>(
+    () => catalog.products,
+  );
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -105,6 +119,28 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
   const [catalogSort, setCatalogSort] = useState<CatalogSort>("destacados");
   const [orderName, setOrderName] = useState("");
   const [orderNote, setOrderNote] = useState("");
+  const [cartLookupVersion, setCartLookupVersion] = useState(0);
+  const resolvedCartIdsRef = useRef(new Set<string>());
+  const failedCartIdsRef = useRef(new Set<string>());
+  const inFlightCartIdsRef = useRef(new Set<string>());
+
+  const registerProducts = useCallback((incoming: Product[]) => {
+    if (incoming.length === 0) {
+      return;
+    }
+
+    setProducts((previous) => {
+      const byId = new Map(previous.map((product) => [product.id, product]));
+
+      for (const product of incoming) {
+        if (product?.id) {
+          byId.set(product.id, product);
+        }
+      }
+
+      return [...byId.values()];
+    });
+  }, []);
 
   // La bolsa vive en localStorage; el catálogo viene siempre del servidor.
   useEffect(() => {
@@ -124,22 +160,84 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
     saveCart(cart);
   }, [cart, isHydrated]);
 
-  // Si un producto se marca como agotado o se elimina desde el panel, sus
-  // líneas dejan de estar disponibles y se descartan de la bolsa.
+  // La bolsa guarda ids, no fichas completas. Los productos que no estén ya
+  // en el registro (página actual, similares, etc.) se piden al servidor.
   useEffect(() => {
     if (!isHydrated) {
       return;
     }
 
-    const pruneTimer = window.setTimeout(() => {
+    const cartIds = Array.from(new Set(cart.map((item) => item.productId)));
+    const cartIdSet = new Set(cartIds);
+    const resolved = resolvedCartIdsRef.current;
+    const failed = failedCartIdsRef.current;
+    const inFlight = inFlightCartIdsRef.current;
+
+    for (const id of [...resolved]) {
+      if (!cartIdSet.has(id)) {
+        resolved.delete(id);
+      }
+    }
+
+    for (const id of [...failed]) {
+      if (!cartIdSet.has(id)) {
+        failed.delete(id);
+      }
+    }
+
+    const knownIds = new Set(products.map((product) => product.id));
+    const missing = cartIds.filter(
+      (id) =>
+        !knownIds.has(id) &&
+        !resolved.has(id) &&
+        !failed.has(id) &&
+        !inFlight.has(id),
+    );
+
+    if (missing.length === 0) {
+      // No se poda la bolsa mientras haya consultas en curso o fallidas: así
+      // un producto de otra página nunca se elimina por no estar aún en el
+      // registro local.
+      if (
+        cartIds.some((id) => failed.has(id) || inFlight.has(id))
+      ) {
+        return;
+      }
+
       setCart((previous) => {
         const normalized = normalizeCart(previous, products);
         return sameCartItems(previous, normalized) ? previous : normalized;
       });
-    }, 0);
+      return;
+    }
 
-    return () => window.clearTimeout(pruneTimer);
-  }, [products, isHydrated]);
+    for (const id of missing) {
+      inFlight.add(id);
+    }
+
+    getProductsByIds(missing)
+      .then((fetched) => {
+        fetched.forEach((product) => resolved.add(product.id));
+        missing.forEach((id) => resolved.add(id));
+        registerProducts(fetched);
+        setCartLookupVersion((version) => version + 1);
+      })
+      .catch((error) => {
+        missing.forEach((id) => failed.add(id));
+        console.error("No se pudieron cargar los productos de la bolsa:", error);
+      })
+      .finally(() => {
+        for (const id of missing) {
+          inFlight.delete(id);
+        }
+      });
+  }, [
+    cart,
+    cartLookupVersion,
+    isHydrated,
+    products,
+    registerProducts,
+  ]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
@@ -252,6 +350,8 @@ export function StoreProvider({ initialData, children }: StoreProviderProps) {
 
   const value: StoreContextValue = {
     products,
+    initialCatalog: catalog,
+    registerProducts,
     categories,
     subcategories,
     banners,
