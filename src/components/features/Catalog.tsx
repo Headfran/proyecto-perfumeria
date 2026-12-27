@@ -8,19 +8,87 @@ import {
   SearchX,
 } from "lucide-react";
 import { CatalogFilters } from "@/components/CatalogFilters/CatalogFilters";
-import { useCatalogFilters } from "@/components/CatalogFilters/useCatalogFilters";
+import {
+  useCatalogFilters,
+  type CatalogTransitionDirection,
+} from "@/components/CatalogFilters/useCatalogFilters";
 import { ProductCard } from "@/components/features/ProductCard";
 import { ProductModal } from "@/components/features/ProductModal";
 import catalogStyles from "@/components/features/Catalog.module.scss";
+import cardStyles from "@/components/features/ProductCard.module.scss";
 import { buttonClasses } from "@/components/ui/buttonStyles";
 import { cn } from "@/lib/utils";
 import { CATALOG_ALL_SUBCATEGORY } from "@/types";
+
+const MAX_SKELETON_CARDS = 12;
+
+const enterAnimationClass: Record<CatalogTransitionDirection, string> = {
+  next: catalogStyles.gridEnterNext,
+  prev: catalogStyles.gridEnterPrev,
+  neutral: catalogStyles.gridEnterFade,
+};
+
+const exitAnimationClass: Record<CatalogTransitionDirection, string> = {
+  next: catalogStyles.gridExitNext,
+  prev: catalogStyles.gridExitPrev,
+  neutral: catalogStyles.gridExitFade,
+};
+
+function CatalogSkeletonCard() {
+  return (
+    <div className={cn(cardStyles.card, catalogStyles.skeletonCard)}>
+      <div className={cn(cardStyles.media, catalogStyles.skeletonMedia)}>
+        <div className={cardStyles.imageZoom} />
+      </div>
+      <div className={cn(cardStyles.body, catalogStyles.skeletonBody)}>
+        <span
+          className={cn(catalogStyles.skeletonBar, catalogStyles.skeletonBrand)}
+        />
+        <span
+          className={cn(catalogStyles.skeletonBar, catalogStyles.skeletonName)}
+        />
+        <span
+          className={cn(catalogStyles.skeletonBar, catalogStyles.skeletonMeta)}
+        />
+        <span
+          className={cn(catalogStyles.skeletonBar, catalogStyles.skeletonLine)}
+        />
+        <span
+          className={cn(
+            catalogStyles.skeletonBar,
+            catalogStyles.skeletonLineShort,
+          )}
+        />
+        <div className={catalogStyles.skeletonPriceRow}>
+          <span
+            className={cn(
+              catalogStyles.skeletonBar,
+              catalogStyles.skeletonPrice,
+            )}
+          />
+          <span
+            className={cn(
+              catalogStyles.skeletonBar,
+              catalogStyles.skeletonDetails,
+            )}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Catalog() {
   const filters = useCatalogFilters();
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   );
+  const [hasTransitioned, setHasTransitioned] = useState(false);
+
+  const skeletonCount =
+    filters.pageSize > 0
+      ? Math.min(filters.pageSize, MAX_SKELETON_CARDS)
+      : MAX_SKELETON_CARDS;
 
   const selectedProduct =
     filters.allProducts.find(
@@ -55,8 +123,63 @@ export function Catalog() {
       return;
     }
 
-    filters.setPage(nextPage);
+    // El scroll se inicia antes de pedir la página; no depende del fetch.
+    setHasTransitioned(true);
     scrollToCatalogStart();
+    filters.setPage(nextPage);
+  };
+
+  const handleQueryChange = (value: string) => {
+    if (value !== filters.query) {
+      setHasTransitioned(true);
+    }
+
+    // Mientras se escribe se conserva el foco y la posición del buscador.
+    const searchInputFocused =
+      typeof document !== "undefined" &&
+      document.activeElement instanceof HTMLInputElement;
+
+    if (!searchInputFocused) {
+      scrollToCatalogStart();
+    }
+
+    filters.setQuery(value);
+  };
+
+  const handleCategoryChange = (categoryId: string) => {
+    if (categoryId !== filters.activeCategory) {
+      setHasTransitioned(true);
+    }
+
+    scrollToCatalogStart();
+    filters.setActiveCategory(categoryId);
+  };
+
+  const handleSubcategoryChange = (subcategorySlug: string) => {
+    if (subcategorySlug !== filters.activeSubcategory) {
+      setHasTransitioned(true);
+    }
+
+    scrollToCatalogStart();
+    filters.setActiveSubcategory(subcategorySlug);
+  };
+
+  const handleSortChange = (sort: typeof filters.sort) => {
+    if (sort !== filters.sort) {
+      setHasTransitioned(true);
+    }
+
+    scrollToCatalogStart();
+    filters.setSort(sort);
+  };
+
+  const handleClearFilters = () => {
+    if (filters.hasActiveFilters) {
+      setHasTransitioned(true);
+    }
+
+    scrollToCatalogStart();
+    filters.clearFilters();
   };
 
   return (
@@ -69,35 +192,68 @@ export function Catalog() {
 
         <CatalogFilters
           query={filters.query}
-          onQueryChange={filters.setQuery}
+          onQueryChange={handleQueryChange}
           categories={filters.categories}
           activeCategory={filters.activeCategory}
-          onCategoryChange={filters.setActiveCategory}
+          onCategoryChange={handleCategoryChange}
           subcategories={filters.subcategories}
           activeSubcategory={filters.activeSubcategory}
-          onSubcategoryChange={filters.setActiveSubcategory}
+          onSubcategoryChange={handleSubcategoryChange}
           sort={filters.sort}
-          onSortChange={filters.setSort}
+          onSortChange={handleSortChange}
           categoryCounts={filters.categoryCounts}
           subcategoryCounts={filters.subcategoryCounts}
           resultCount={filters.resultCount}
           totalCount={filters.totalCount}
           hasActiveFilters={filters.hasActiveFilters}
-          onClear={filters.clearFilters}
+          onClear={handleClearFilters}
         />
 
-        {filters.resultCount > 0 ? (
-          <div
-            aria-busy={filters.isLoading}
-            className={catalogStyles.grid}
-          >
-            {filters.products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onOpenDetails={setSelectedProductId}
-              />
-            ))}
+        {filters.isLoading ? (
+          <div aria-busy="true" className={catalogStyles.gridStage}>
+            <div aria-hidden="true" className={catalogStyles.grid}>
+              {Array.from({ length: skeletonCount }, (_, index) => (
+                <CatalogSkeletonCard key={index} />
+              ))}
+            </div>
+
+            {filters.products.length > 0 ? (
+              <div
+                aria-hidden="true"
+                inert
+                className={cn(
+                  catalogStyles.grid,
+                  catalogStyles.gridOverlay,
+                  exitAnimationClass[filters.direction],
+                )}
+              >
+                {filters.products.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onOpenDetails={setSelectedProductId}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : filters.resultCount > 0 ? (
+          <div className={catalogStyles.gridStage}>
+            <div
+              key={filters.page}
+              className={cn(
+                catalogStyles.grid,
+                hasTransitioned && enterAnimationClass[filters.direction],
+              )}
+            >
+              {filters.products.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onOpenDetails={setSelectedProductId}
+                />
+              ))}
+            </div>
           </div>
         ) : (
           <div className={catalogStyles.empty}>
@@ -122,7 +278,7 @@ export function Catalog() {
             {filters.hasActiveFilters ? (
               <button
                 type="button"
-                onClick={filters.clearFilters}
+                onClick={handleClearFilters}
                 className={cn(
                   buttonClasses("outline", "sm"),
                   catalogStyles.emptyAction,
@@ -155,11 +311,24 @@ export function Catalog() {
             </button>
 
             <p aria-live="polite" className={catalogStyles.pageStatus}>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  catalogStyles.pageSpinner,
+                  filters.isLoading && catalogStyles.pageSpinnerVisible,
+                )}
+              />
               Página{" "}
               <strong className={catalogStyles.pageNumber}>
                 {filters.page}
               </strong>{" "}
               de {filters.totalPages}
+              {filters.isLoading ? (
+                <span className={catalogStyles.srOnly}>
+                  {" "}
+                  Cargando catálogo
+                </span>
+              ) : null}
             </p>
 
             <button

@@ -2,6 +2,10 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "parfums",
 	"main": ".open-next/worker.js",
+	// El sitio se publica en aaparfums.com: sin subdominios workers.dev ni
+	// preview URLs de Wrangler.
+	"workers_dev": false,
+	"preview_urls": false,
 	"compatibility_date": "2026-12-16",
 	// nodejs_compat es necesario para pg y bcryptjs cuando corren en Workers.
 	"compatibility_flags": [
