@@ -30,9 +30,10 @@ export const SITE_NAME = "AA Parfums";
 export const SITE_TITLE = `${SITE_NAME} - Perfumería de alta gama`;
 export const SITE_DESCRIPTION =
   "Perfumería de alta gama: fragancias de autor, clásicos atemporales y orientales profundos. Atención personalizada y pedidos por WhatsApp.";
-export const SITE_IMAGE = "/images/banners/banner-gold.jpg";
-export const SITE_IMAGE_ALT = `Fragancia de ${SITE_NAME} sobre seda dorada`;
 export const SITE_LOGO = "/images/logo-parfums.jpg";
+/** Imagen social por defecto: logo oficial; se usa como fallback si un producto no tiene foto. */
+export const SITE_IMAGE = SITE_LOGO;
+export const SITE_IMAGE_ALT = `Logo de ${SITE_NAME}`;
 
 /** Convierte una ruta local en URL absoluta usando la URL pública del sitio. */
 export function absoluteSiteUrl(path = "/"): string {

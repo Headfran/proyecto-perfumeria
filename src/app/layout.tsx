@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Cinzel, Cormorant_Garamond, Montserrat } from "next/font/google";
 import "@/styles/globals.scss";
 import {
+  absoluteAssetUrl,
   SITE_DESCRIPTION,
   SITE_IMAGE,
   SITE_IMAGE_ALT,
@@ -63,9 +64,9 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: SITE_IMAGE,
-        width: 2000,
-        height: 1125,
+        url: absoluteAssetUrl(SITE_IMAGE),
+        width: 760,
+        height: 977,
         alt: SITE_IMAGE_ALT,
       },
     ],
@@ -74,7 +75,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: [SITE_IMAGE],
+    images: [absoluteAssetUrl(SITE_IMAGE)],
   },
   robots: {
     index: true,
